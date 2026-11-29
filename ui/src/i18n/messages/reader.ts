@@ -73,6 +73,8 @@ export const reader = defineMessages({
     facsimilePageInput: '書影葉碼（輸入數字後按 Enter 或離開輸入框跳轉）',
     vertical: '豎排',
     closeToc: '收起目錄',
+    resizeImages: '調整書影寬度',
+    resizeImagesHint: '拖動調整書影與正文的寬度（雙擊還原，左右鍵微調）',
     // ── 正文页脚、右栏、翻页 ──
     sourceLabel: '出處',
     licenseOf: '授權 {license}',
@@ -178,6 +180,8 @@ export const reader = defineMessages({
     facsimilePageInput: '书影叶码（输入数字后按 Enter 或离开输入框跳转）',
     vertical: '竖排',
     closeToc: '收起目录',
+    resizeImages: '调整书影宽度',
+    resizeImagesHint: '拖动调整书影与正文的宽度（双击还原，左右键微调）',
     sourceLabel: '出处',
     licenseOf: '授权 {license}',
     revisedAt: '最近校订 {date}',

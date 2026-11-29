@@ -25,6 +25,7 @@ import { useI18n } from '../../i18n/use-i18n';
 import { READER_BOTTOM_BAR_QUERY, READER_CSS, READER_WIDE_QUERY } from './reader-css';
 import { ReaderToc } from './ReaderToc';
 import { ImagePanel } from './ImagePanel';
+import { useImgWidth } from './useImgWidth';
 import { FONT_SIZE_STEPS, DEFAULT_FONT_SIZE, READER_FONT_FAMILIES, readerFontStack, stepFontSize } from './prefs';
 import type { ReaderPrefs, ReaderFontFamily, ProperNameMode, QuoteStyle, BookTitleStyle, ReaderScriptMode } from './prefs';
 import { pickReaderVersion, readerVersionOptionLabel } from './versions';
@@ -470,10 +471,13 @@ export function ReaderShell({
     const prev = pos > 0 ? flat.slice(0, pos).reverse().find(it => !it.disabled) : undefined;
     const next = pos >= 0 ? flat.slice(pos + 1).find(it => !it.disabled) : undefined;
 
+    const imgAsideRef = useRef<HTMLElement>(null);
+    const imgW = useImgWidth(imgAsideRef);
     const fs = prefs.fontSize ?? DEFAULT_FONT_SIZE;
     const fontStack = readerFontStack(prefs.fontFamily);
     const rootStyle = {
         ...style,
+        ...(imgW.pct != null ? { ['--bimrd-img-w' as string]: `${imgW.pct}%` } : null),
         ...(prefs.fontSize ? { ['--bimrd-fs' as string]: `${prefs.fontSize}px` } : null),
         ...(fontStack ? { ['--bimrd-ff' as string]: fontStack } : null),
     } as React.CSSProperties;
@@ -593,7 +597,6 @@ export function ReaderShell({
     // 书影栏高度按「已吸顶」算（视口高 − 页头 − 工具条）。阅读器上方还有别的东西（宿主的章首横幅等）时，
     // 页面在顶端那一刻书影栏比吸顶位置低，底部（翻页按钮）会落到视口外。量出「当前比吸顶低多少」写进 --bimrd-img-lead，
     // 从高度里扣掉；吸顶后为 0。量在动画帧里（挂载当下读位置会强制同步排版整页正文）
-    const imgAsideRef = useRef<HTMLElement>(null);
     useEffect(() => {
         const el = imgAsideRef.current;
         if (!el || !imgOpen) return;
@@ -779,6 +782,15 @@ export function ReaderShell({
                         customImagePanel ? customImagePanel : (
                             <ImagePanel pages={images ?? null} loading={imagesLoading} renderOverlay={renderImageOverlay} preserveMargins={prefs.preserveMargins} />
                         )
+                    )}
+                    {imgOpen && (
+                        <div
+                            role="separator" aria-orientation="vertical" tabIndex={0}
+                            aria-label={t('reader.resizeImages')} title={t('reader.resizeImagesHint')}
+                            aria-valuemin={15} aria-valuemax={60} aria-valuenow={imgW.pct != null ? Math.round(imgW.pct) : undefined}
+                            className="bim-rd-img-grip"
+                            onPointerDown={imgW.onPointerDown} onKeyDown={imgW.onKeyDown} onDoubleClick={imgW.reset}
+                        />
                     )}
                 </aside>
 

@@ -188,12 +188,23 @@ export const READER_CSS = `
 /* 书影：正文左侧 */
 .bim-rd-img {
   grid-column: 2;
+  min-width: 0;
   position: sticky; top: calc(${TOP} + var(--bimrd-bar-h));
-  width: clamp(300px, 32vw, 560px); height: calc(100vh - ${TOP} - var(--bimrd-bar-h) - var(--bimrd-img-lead, 0px));
+  width: var(--bimrd-img-w, clamp(300px, 32vw, 560px)); height: calc(100vh - ${TOP} - var(--bimrd-bar-h) - var(--bimrd-img-lead, 0px));
   padding: 16px 0 16px 20px;
   display: flex; flex-direction: column; gap: 8px;
 }
 .bim-rd[data-img="closed"] .bim-rd-img { display: none; }
+/* 书影与正文之间的拖动条：命中区 12px，居在书影栏右缘 */
+.bim-rd-img-grip {
+  position: absolute; top: 0; bottom: 0; right: -6px; width: 12px; z-index: 2;
+  cursor: col-resize; touch-action: none;
+}
+.bim-rd-img-grip::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px;
+  border-radius: 1px; background: transparent; transition: background 0.15s;
+}
+.bim-rd-img-grip:hover::after, .bim-rd-img-grip:focus-visible::after { background: ${bim('accent')}; opacity: 0.6; }
 .bim-rd-img-box {
   position: relative; flex: 1; min-height: 0; border-radius: 10px;
   background: ${bim('sidebar-bg')};
@@ -460,7 +471,7 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
 
 /* ── 古籍 WebGL 透视矫正对读与外挂标点 (interactive_warp) ── */
 .bim-rd[data-warp="true"] .bim-rd-img {
-  width: clamp(300px, 32vw, 560px);
+  width: var(--bimrd-img-w, clamp(300px, 32vw, 560px));
   padding: 16px 0 16px 20px;
 }
 .bim-rd[data-warp="true"] .bim-rd-text {
