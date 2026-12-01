@@ -630,6 +630,10 @@ export interface BookDetailData extends BaseDetailData {
     physical_description?: PhysicalDescription;
     /** 版本类型（受控词表：刻本／抄本／稿本／活字本／石印本／鉛印本／影印本／套印本／拓本／印刷本／油印本／曬印本／其他）；未考则无此字段 */
     edition_type?: string;
+    /** 载体类（2026-11-30）：非书册的实物载体，原石／原器／甲骨／簡牘／帛書／墨跡／磚瓦陶／其他；书册不写。拓片仍用 edition_type=拓本 */
+    carrier?: string;
+    /** 外部编号：著录号、馆藏号（zhsy_id、jicheng、mingtu、heji、npm、kyoto_takuhon、ihp_rub、nlc_rubbing） */
+    external_ids?: Record<string, string>;
     /** 馆藏（2026-09-28 S2）：一书多藏本各一项 */
     provenance?: ProvenanceEntry[];
     /** 底本／配补／参校（2026-09-28 S2c） */

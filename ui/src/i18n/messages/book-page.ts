@@ -4,6 +4,8 @@ import { defineMessages } from './define';
 export const bookPage = defineMessages({
     kind: '版本',
     fact: {
+        carrier: '載體',
+        externalIds: '著錄號',
         editionType: '版本類型',
         publication: '刊印',
         era: '刊寫年代',
@@ -69,6 +71,8 @@ export const bookPage = defineMessages({
 }, {
     kind: '版本',
     fact: {
+        carrier: '载体',
+        externalIds: '著录号',
         editionType: '版本类型',
         publication: '刊印',
         era: '刊写年代',

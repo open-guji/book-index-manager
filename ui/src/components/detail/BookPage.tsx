@@ -27,7 +27,7 @@ import {
     type CardFact, type RailNavItem, type RailLink,
 } from './layout';
 import {
-    deriveEra, deriveEditionType, sortYear,
+    deriveEra, deriveEditionType, sortYear, formatExternalIds,
     normalizeVolumeIndex, formatVolumeRange, measureText, workVersionIds, memberTotal,
 } from '../../core/detail-model';
 import { AuthorByline, ResourceGroupList, ResourceRow, splitResources } from './shared';
@@ -235,6 +235,7 @@ export const BookPage: React.FC<BookPageProps> = ({
     // ── 提要卡 ──
     const facts: CardFact[] = useMemo(() => {
         const out: CardFact[] = [];
+        if (data.carrier) out.push({ label: tr('bookPage.fact.carrier'), value: convert(data.carrier) });
         if (editionType) {
             out.push({
                 label: tr('bookPage.fact.editionType'),
@@ -327,6 +328,8 @@ export const BookPage: React.FC<BookPageProps> = ({
         if (data.page_count?.description) {
             out.push({ label: t.label.pageCount, value: convert(data.page_count.description) });
         }
+        const extIds = formatExternalIds(data.external_ids);
+        if (extIds) out.push({ label: tr('bookPage.fact.externalIds'), value: convert(extIds) });
         const aliases = flattenTitles(data.additional_titles);
         if (aliases.length) out.push({ label: tr('bookPage.fact.aliases'), value: aliases.map(convert).join('、') });
         return out;

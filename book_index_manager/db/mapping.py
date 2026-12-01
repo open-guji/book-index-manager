@@ -21,7 +21,8 @@ ENUMS = {
     'edition_type': ('刻本', '抄本', '稿本', '活字本', '石印本', '油印本', '曬印本', '鉛印本', '影印本', '套印本', '拓本',
                      '印刷本', '其他'),
     'loss_status': ('lost', 'partially_extant', 'extant', 'undetermined'),
-    'work_subtype': ('book', 'article', 'poem', 'ci', 'qu', 'fu', 'chapter'),
+    'work_subtype': ('book', 'article', 'poem', 'ci', 'qu', 'fu', 'chapter', 'inscription', 'document'),
+    'book_carrier': ('原石', '原器', '甲骨', '簡牘', '帛書', '墨跡', '磚瓦陶', '其他'),
     'coll_subtype': ('work_collection', 'book_collection'),
     'entity_subtype': ('people', 'collective', 'dynasty', 'reign', 'office', 'place', 'seal', 'publisher'),
     'attested_status': ('extant', 'lost', 'partial', 'not_seen'),
@@ -166,7 +167,7 @@ WORK = Record(
 
 BOOK = Record(
     'Book', 'book', 'B', {'type': 'book'},
-    cols=dict(COMMON, work_id=C(), edition=C(), edition_type=C('edition_type')),
+    cols=dict(COMMON, work_id=C(), edition=C(), edition_type=C('edition_type'), carrier=C('book_carrier')),
     flat={
         'publication_info': Flat({'place': C(col='pub_place'), 'publisher': C(col='pub_publisher'),
                                   'details': C(col='pub_details')}),
@@ -178,7 +179,10 @@ BOOK = Record(
                                       'dimensions': C(col='physical_dimensions'),
                                       'condition': C(col='physical_condition'), 'source': N}),
         'description': DESCRIPTION,
-        'external_ids': Flat({'zhsy_id': C()}),
+        'external_ids': Flat({'zhsy_id': C(), 'jicheng': C(col='ext_jicheng'), 'mingtu': C(col='ext_mingtu'),
+                              'heji': C(col='ext_heji'), 'npm': C(col='ext_npm'),
+                              'kyoto_takuhon': C(col='ext_kyoto_takuhon'), 'ihp_rub': C(col='ext_ihp_rub'),
+                              'nlc_rubbing': C(col='ext_nlc_rubbing')}),
     },
     notes=('ai_note',),
     kids=dict(common_kids(emendated=False), **{
