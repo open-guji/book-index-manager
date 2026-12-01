@@ -122,6 +122,15 @@ def edition_type_ok(v) -> bool:
     return v in EDITION_TYPES
 
 
+# ---- Book.carrier（非书册载体；缺省即书册。拓片仍用 edition_type=拓本） ----
+
+BOOK_CARRIERS = {'原石', '原器', '甲骨', '簡牘', '帛書', '墨跡', '磚瓦陶', '其他'}
+
+
+def carrier_ok(v) -> bool:
+    return v in BOOK_CARRIERS
+
+
 # ---- Book.provenance ----
 
 def provenance_ok(prov) -> bool:

@@ -1,12 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { formatCollectedPosition, formatVolumeIndex, isPieceSubtype } from '../../src/core/detail-model';
+import { formatCollectedPosition, formatExternalIds, formatVolumeIndex, isPieceSubtype } from '../../src/core/detail-model';
 
 const L = { vol: '卷{n}', shou: '第{n}首', pian: '第{n}篇' };
 
 describe('单篇诗文（方案 A）', () => {
     it('isPieceSubtype：诗词曲赋文算单篇，书与篇章不算', () => {
-        for (const st of ['poem', 'ci', 'qu', 'fu', 'article']) expect(isPieceSubtype(st)).toBe(true);
+        for (const st of ['poem', 'ci', 'qu', 'fu', 'article', 'inscription', 'document']) expect(isPieceSubtype(st)).toBe(true);
         for (const st of ['book', 'chapter', '', undefined, null]) expect(isPieceSubtype(st)).toBe(false);
+    });
+
+    it('formatExternalIds：著录号带来源名，未知键原样，空值不出', () => {
+        expect(formatExternalIds({ jicheng: '02841', npm: '中銅000498' })).toBe('殷周金文集成 02841；臺北故宮 中銅000498');
+        expect(formatExternalIds({ foo: '1', heji: '' })).toBe('foo 1');
+        expect(formatExternalIds(undefined)).toBe('');
     });
 
     it('formatVolumeIndex：数字、连续数组、不连续数组、字符串', () => {
