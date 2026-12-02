@@ -16,6 +16,8 @@ export interface ReadCard {
     authors?: { name: string; dynasty?: string }[];
     /** 有整理本（首页不显示这个区分，只留作排序） */
     collated?: true;
+    /** 本站自己整理的书（推荐阅读里加「本站整理」印章） */
+    own?: true;
     classification?: string[];
     /** 年代段 key，见 READ_PERIOD_LABELS */
     period?: string;

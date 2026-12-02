@@ -75,6 +75,14 @@ export const READ_HOME_CSS = `
   border: ${bim('fr-spine-bd')}; background: ${bim('fr-spine-bg')}; color: ${bim('accent-deep')};
   font-size: 15px; font-weight: 600; line-height: 1.2;
 }
+.bim-rh-pk { position: relative; }
+/* 本站整理：朱砂方印，略斜（设计图方案 B） */
+.bim-rh-own {
+  position: absolute; top: 10px; right: 12px; padding: 2px 7px; border: ${bim('fr-seal-bd')};
+  outline: 1px solid ${bim('seal-halo')}; outline-offset: 2px; border-radius: 2px; background: ${bim('seal-bg')};
+  color: ${bim('seal-fg')}; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.35;
+  transform: rotate(-4deg); pointer-events: none;
+}
 .bim-rh-pk-body { min-width: 0; display: flex; flex-direction: column; }
 .bim-rh-badge { align-self: flex-start; padding: 1px 7px; border: ${bim('fr-tag-bd')}; background: ${bim('fr-tag-bg')}; font-size: 11.5px; letter-spacing: 0.06em; color: ${bim('quiet-fg')}; white-space: nowrap; }
 .bim-rh-pk h3 { margin: 8px 0 0; font-size: 18px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.45; color: ${bim('ink')}; }
@@ -207,6 +215,7 @@ ${BAND_MIX.map((p, i) => `.bim-rh-band a[data-k="${i}"] { background: color-mix(
   .bim-rh-picks > li { flex: 0 0 82%; scroll-snap-align: start; }
   .bim-rh-pk { padding: 16px; gap: 14px; }
   .bim-rh-slip { min-height: 112px; font-size: 14px; }
+  .bim-rh-pk[data-own] .bim-rh-pk-body { padding-top: 20px; }
   .bim-rh-works, .bim-rh-groups { grid-template-columns: minmax(0, 1fr); }
   .bim-rh-groups { gap: 24px; }
   .bim-rh-shelf-box + .bim-rh-groups { margin-top: 24px; }
