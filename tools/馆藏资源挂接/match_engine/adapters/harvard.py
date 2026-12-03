@@ -18,5 +18,5 @@ def load(data_root):
         title, juan, force, _ = parse_title(r['bookName'])
         names, lead, era = parse_author(r.get('author'))
         out.append(record(SOURCE, r, title, juan, names, lead, era, force, 'u:' + r['unit'],
-                          has_image=True, extra=dict(call_no=r.get('holding_id', ''))))
+                          has_image=bool(r.get('image_url')), extra=dict(call_no=r.get('holding_id', ''))))
     return finalize(out)
