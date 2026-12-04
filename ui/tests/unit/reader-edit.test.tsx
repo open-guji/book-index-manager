@@ -128,6 +128,24 @@ describe('原地编辑', () => {
     });
 });
 
+describe('原地编辑：窄屏', () => {
+    it('「编辑正文」收在设置抽屉里，start 后抽屉收起、让出正文', async () => {
+        const orig = window.matchMedia;
+        window.matchMedia = ((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as never;
+        try {
+            const { box, plugin } = capture();
+            const { container } = await setup([plugin]);
+            await waitFor(() => expect(container.querySelector('.bim-rd-bb')).not.toBeNull());
+            const b = screen.getAllByRole('button', { name: /阅读设置|閱讀設置|設置|设置/ });
+            fireEvent.click(b[b.length - 1]);
+            await waitFor(() => expect(container.querySelector('.bim-rd-sp')).not.toBeNull());
+            act(() => box.api!.edit.start({ paragraphs: paras }));
+            await screen.findByTestId('reader-text-editor');
+            await waitFor(() => expect(container.querySelector('.bim-rd-sp')).toBeNull());
+        } finally { window.matchMedia = orig; }
+    });
+});
+
 describe('readEditableText', () => {
     const el = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; return d; };
     it('块尾浏览器补的换行不算；不间断空格当空格', () => {

@@ -152,9 +152,14 @@ export function ReaderTextEditor({ state, label }: ReaderTextEditorProps) {
         if (!root || !focusKey) return;
         const el = root.querySelector<HTMLElement>(`[data-edit-key="${focusKey.replace(/["\\]/g, '\\$&')}"]`);
         if (!el) return;
-        const vertical = !!el.closest('.bim-rd-vertical');
+        const box = el.closest<HTMLElement>('.bim-rd-vertical .bim-rd-prose');
+        if (box) {
+            // 竖排：正文框自己横向滚（右起），只挪框，不动整页
+            box.scrollLeft += el.getBoundingClientRect().right - box.getBoundingClientRect().right;
+            return;
+        }
         el.scrollIntoView?.({ block: 'start', inline: 'nearest' });
-        if (!vertical && typeof window !== 'undefined') window.scrollBy?.(0, -SCROLL_MARGIN_TOP);
+        if (typeof window !== 'undefined') window.scrollBy?.(0, -SCROLL_MARGIN_TOP);
     }, [session, focusKey]);
 
     const onInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {

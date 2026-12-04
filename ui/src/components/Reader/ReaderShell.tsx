@@ -111,6 +111,8 @@ export interface ReaderShellProps {
      * 正文一到就被推到几十万像素之外，白白记一次 CLS（GUJI-181）。缺省 false＝与改前一致。
      */
     contentLoading?: boolean;
+    /** 正文进入原地编辑：收起设置侧栏与底部抽屉（「编辑正文」按钮在窄屏收在抽屉里，点了要让出正文） */
+    editing?: boolean;
     /** 翻页卡片上的单位字：「上一卷」「下一冊」「下一章」；默认「卷」 */
     pagerUnit?: string;
 
@@ -355,6 +357,7 @@ export function ReaderShell({
     backHref, backLabel: backLabelProp, bottomBar = true,
     pager = true,
     contentLoading = false,
+    editing = false,
     pagerUnit: pagerUnitProp,
     versions, currentVersionKey, onVersionChange, versionSource = true, keepChapterOnVersionChange = false,
     customImagePanel, isWarpMode, showPreserveMargins = true,
@@ -404,6 +407,7 @@ export function ReaderShell({
     // 阅读设置侧栏（≥860px 右侧；窄屏改走底栏的底部抽屉 sheet='set'）
     const [setOpen, setSetOpen] = useState(false);
     const setBtnRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (editing) { setSetOpen(false); setSheet(null); } }, [editing]);
     const setId = `bim-rd-set-${uid}`;
     const sheetRef = useRef<HTMLDivElement>(null);
     const sheetOpener = useRef<HTMLButtonElement | null>(null);

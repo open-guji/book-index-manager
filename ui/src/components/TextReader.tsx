@@ -1181,6 +1181,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
             allowVertical={allowVertical}
             origScriptAvailable={origAvailable}
             contentLoading={contentLoading}
+            editing={editing}
         >
             {/* 对读章没有 .txt：getChapter 先 404→null，对读数据（char／cord）还在路上时不是失败，是加载中（overview#513） */}
             {(contentLoading || (warpLoading && !warpData && !structured && body == null)) && <LoadingDots />}
