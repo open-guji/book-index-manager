@@ -16,6 +16,10 @@ SITES = {
                   label='{holder}藏本：{edition}', default_holder='臺灣國家圖書館'),
     # L5 牛津 Bodleian（2026-11-12）：url＝Digital Bodleian 对象页；记录号＝站方 UUID
     'bodleian': dict(id='bodleian', name='牛津大學博德利圖書館 Digital Bodleian', short_name='牛津', prefix='bodleian-', label='牛津博德利圖書館藏本：{edition}'),
+    # 汉籍合璧站转存三馆（2026-12-04）：记录号＝站方详情／记录 ID；url＝站方详情页
+    'sdlib': dict(id='sdlib', name='山東省古籍數字資源平台', short_name='山東古籍', prefix='sdlib-', label='{holder}藏本：{edition}', default_holder='山東省圖書館等'),
+    'hunan': dict(id='hnlib', name='湖南圖書館古籍庫', short_name='湖南古籍', prefix='hnlib-', label='{holder}藏本：{edition}', default_holder='湖南圖書館'),
+    'berkeley': dict(id='berkeley', name='加州大學柏克萊分校東亞圖書館 中文善本', short_name='柏克萊', prefix='berkeley-', label='加州大學柏克萊分校藏本：{edition}'),
     # C3 韩国 KORCIS（2026-10-26）：影像在韩国国立中央图书馆数字馆藏；url＝按国中自馆控制号（KOL…）的 GET 检索；记录号＝KORCIS rec_key
     'korcis': dict(id='nlk', name='韓國古文獻綜合目錄 KORCIS（韓國國立中央圖書館）', short_name='韓國國中', prefix='korcis-',
                    label='韓國國立中央圖書館數字化藏本：{edition}'),
@@ -116,6 +120,16 @@ def make_item(source, rec, types=('image',)):
         hid = (rec.get('extra') or {}).get('holding_id') or ''
         if hid:
             md['shelfmark'] = hid
+        url = rec['url']
+    elif source in ('sdlib', 'hunan', 'berkeley'):
+        rid = rec['source_record_id']
+        ex = rec.get('extra') or {}
+        md = {{'sdlib': 'sdlib_record', 'hunan': 'hnlib_record', 'berkeley': 'berkeley_record'}[source]: rid}
+        if ex.get('holder'):
+            md['holder'] = ex['holder']
+        hid = ex.get('holding_id') or ''
+        if hid:
+            md['call_number'] = hid
         url = rec['url']
     elif source == 'korcis':
         rid = rec['source_record_id']
