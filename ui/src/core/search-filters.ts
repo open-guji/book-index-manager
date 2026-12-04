@@ -24,6 +24,8 @@ export interface SearchFilters {
     classification: string[];
     hasImage: boolean;
     hasText: boolean;
+    /** 站内可阅读（has_site_text，GUJI-359：book-text 有收；与「有文本」＝站内或外链任一有文本 是不同口径） */
+    hasSiteText: boolean;
     hasCollated: boolean;
     /** 存佚，单选；'' ＝ 不限 */
     loss: '' | LossStatusKey;
@@ -32,7 +34,7 @@ export interface SearchFilters {
 }
 
 export const EMPTY_FILTERS: SearchFilters = {
-    dynasty: [], classification: [], hasImage: false, hasText: false, hasCollated: false, loss: '', sort: '',
+    dynasty: [], classification: [], hasImage: false, hasText: false, hasSiteText: false, hasCollated: false, loss: '', sort: '',
 };
 
 /** 哪些类型的索引可排序（丛编没有年代与拼音字段）；与代理 SORT_INDEXES 一致 */
@@ -85,15 +87,15 @@ export const LOSS_OPTIONS: { value: '' | LossStatusKey; label: string }[] = [
  * 某类不支持已选的任何一个字段，这一类就没有可比较的结果：不查它、结果按 0 条算。
  */
 export const FILTER_SUPPORT: Record<IndexType, ReadonlySet<keyof SearchFilters>> = {
-    work: new Set(['dynasty', 'classification', 'hasImage', 'hasText', 'hasCollated', 'loss']),
-    book: new Set(['dynasty', 'hasImage', 'hasText']),
+    work: new Set(['dynasty', 'classification', 'hasImage', 'hasText', 'hasSiteText', 'hasCollated', 'loss']),
+    book: new Set(['dynasty', 'hasImage', 'hasText', 'hasSiteText']),
     collection: new Set(),
     entity: new Set(['dynasty']),
 };
 
 /** 已选的筛选项个数（多选各值、布尔各一、存佚一） */
 export function countActiveFilters(f: SearchFilters): number {
-    return f.dynasty.length + f.classification.length + (f.hasImage ? 1 : 0) + (f.hasText ? 1 : 0) + (f.hasCollated ? 1 : 0) + (f.loss ? 1 : 0);
+    return f.dynasty.length + f.classification.length + (f.hasImage ? 1 : 0) + (f.hasText ? 1 : 0) + (f.hasSiteText ? 1 : 0) + (f.hasCollated ? 1 : 0) + (f.loss ? 1 : 0);
 }
 
 export function hasActiveFilters(f: SearchFilters): boolean {
@@ -107,6 +109,7 @@ export function activeFilterFields(f: SearchFilters): (keyof SearchFilters)[] {
     if (f.classification.length) out.push('classification');
     if (f.hasImage) out.push('hasImage');
     if (f.hasText) out.push('hasText');
+    if (f.hasSiteText) out.push('hasSiteText');
     if (f.hasCollated) out.push('hasCollated');
     if (f.loss) out.push('loss');
     return out;
@@ -141,6 +144,7 @@ export function buildMeiliFilter(f: SearchFilters, type: IndexType): string | nu
     if (f.hasImage) parts.push('has_image = true');
     // 「有文本」过渡：works 先只查 has_text（只有整理本的作品会漏），等代理／索引给出 has_text OR has_collated 的写法再换（overview#322）
     if (f.hasText) parts.push('has_text = true');
+    if (f.hasSiteText) parts.push('has_site_text = true');
     if (f.hasCollated) parts.push('has_collated = true');
     if (f.loss) parts.push(`loss_status = ${q(f.loss)}`);
     return parts.join(' AND ');
@@ -148,7 +152,7 @@ export function buildMeiliFilter(f: SearchFilters, type: IndexType): string | nu
 
 // ── URL 往返（键名短而稳定，便于分享）：dy=漢,唐  cls=史部,   img=1  txt=1  col=1  loss=lost ──
 
-const KEYS = { dynasty: 'dy', classification: 'cls', hasImage: 'img', hasText: 'txt', hasCollated: 'col', loss: 'loss', sort: 'sort' } as const;
+const KEYS = { dynasty: 'dy', classification: 'cls', hasImage: 'img', hasText: 'txt', hasSiteText: 'rd', hasCollated: 'col', loss: 'loss', sort: 'sort' } as const;
 /** URL 里代表「未分類」的值（空串在 URL 里容易丢，用一个占位词） */
 const UNCLASSIFIED = '_';
 
@@ -158,6 +162,7 @@ export function filtersToParams(f: SearchFilters, params: URLSearchParams = new 
     if (f.classification.length) params.set(KEYS.classification, f.classification.map(v => v || UNCLASSIFIED).join(','));
     if (f.hasImage) params.set(KEYS.hasImage, '1');
     if (f.hasText) params.set(KEYS.hasText, '1');
+    if (f.hasSiteText) params.set(KEYS.hasSiteText, '1');
     if (f.hasCollated) params.set(KEYS.hasCollated, '1');
     if (f.loss) params.set(KEYS.loss, f.loss);
     if (f.sort) params.set(KEYS.sort, f.sort);
@@ -176,6 +181,7 @@ export function filtersFromParams(params: { get(name: string): string | null }):
         hasImage: params.get(KEYS.hasImage) === '1',
         // 用户 10-01：页面上不再分「全文／整理本」，统一叫「文本」，筛选合成一个「有文本」；旧链接的 col=1 并进来
         hasText: params.get(KEYS.hasText) === '1' || params.get(KEYS.hasCollated) === '1',
+        hasSiteText: params.get(KEYS.hasSiteText) === '1',
         hasCollated: false,
         loss: loss === 'extant' || loss === 'partially_extant' || loss === 'lost' ? loss : '',
         sort: (['era:asc', 'era:desc', 'title:asc', 'title:desc'] as const).find(k => k === params.get(KEYS.sort)) ?? '',
@@ -184,6 +190,6 @@ export function filtersFromParams(params: { get(name: string): string | null }):
 
 /** 两组筛选是否相同（用来判断要不要重新搜索） */
 export function sameFilters(a: SearchFilters, b: SearchFilters): boolean {
-    return JSON.stringify([a.dynasty.slice().sort(), a.classification.slice().sort(), a.hasImage, a.hasText, a.hasCollated, a.loss, a.sort])
-        === JSON.stringify([b.dynasty.slice().sort(), b.classification.slice().sort(), b.hasImage, b.hasText, b.hasCollated, b.loss, b.sort]);
+    return JSON.stringify([a.dynasty.slice().sort(), a.classification.slice().sort(), a.hasImage, a.hasText, a.hasSiteText, a.hasCollated, a.loss, a.sort])
+        === JSON.stringify([b.dynasty.slice().sort(), b.classification.slice().sort(), b.hasImage, b.hasText, b.hasSiteText, b.hasCollated, b.loss, b.sort]);
 }

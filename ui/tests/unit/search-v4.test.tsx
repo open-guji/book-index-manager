@@ -57,6 +57,36 @@ describe('筛选状态：Meili filter 串', () => {
     });
 });
 
+describe('站内可阅读口径（GUJI-359）', () => {
+    it('hasSiteText：work／book 都支持，写成 has_site_text = true，URL 键 rd，往返不丢', () => {
+        expect(buildMeiliFilter(F({ hasSiteText: true }), 'work')).toBe('has_site_text = true');
+        expect(buildMeiliFilter(F({ hasSiteText: true }), 'book')).toBe('has_site_text = true');
+        expect(buildMeiliFilter(F({ hasSiteText: true }), 'entity')).toBeNull();
+        expect(countActiveFilters(F({ hasText: true, hasSiteText: true }))).toBe(2);
+        const p = filtersToParams(F({ hasSiteText: true }));
+        expect(p.get('rd')).toBe('1');
+        expect(filtersFromParams(p).hasSiteText).toBe(true);
+        expect(filtersFromParams(new URLSearchParams('txt=1')).hasSiteText).toBe(false);
+    });
+
+    it('卡片标签：站内有收＝可阅读；仅外链＝文本在外站；老索引（无新字段）仍是「文本」', async () => {
+        const mk = (id: string, extra: Partial<IndexEntry>) => ({ id, title: id, type: 'work', path: id, ...extra }) as IndexEntry;
+        const { SearchCardGrid } = await import('../../src/components/search/SearchCardGrid');
+        const entries = [
+            mk('甲', { has_text: true, has_site_text: true, has_ext_text: true }),
+            mk('乙', { has_text: true, has_site_text: false, has_ext_text: true }),
+            mk('丙', { has_text: true }),
+        ];
+        const { container } = render(<SearchCardGrid entries={entries} query="" onEntryLinkClick={() => {}} typeName={(t: string) => t} />);
+        const cards = Array.from(container.querySelectorAll('.bim-sc')).map(c => c.textContent || '');
+        expect(cards[0]).toMatch(/可阅读|可閱讀/);
+        expect(cards[1]).toContain('文本在外站');
+        expect(cards[1]).not.toMatch(/可阅读|可閱讀/);
+        expect(cards[2]).toContain('文本');
+        expect(cards[2]).not.toContain('在外站');
+    });
+});
+
 describe('排序', () => {
     it('sort 进 URL 往返；不认识的键丢掉；不算「筛选」（不计数）', () => {
         const p = filtersToParams(F({ sort: 'era:desc' }));
