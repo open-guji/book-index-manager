@@ -70,7 +70,7 @@ import 'book-index-ui/styles'                // 旧入口＝tokens.css ＋ theme
 
 ### 阅读器插件（`TextReader` 的 `plugins`）
 
-宿主把站点功能写成 `ReaderPlugin` 对象传给 `TextReader`，不要再用选择器抓阅读器 DOM。钩子：`onChapter`、`settings`、`toolbar`、`decorate`、`onCell`、`selectionActions`、`overlay`；`ReaderApi` 提供 `locate／scrollTo／rectOf／refresh／prefs／t／convert`。`decorate`／`onCell`／`selectionActions`／`locate({cp})` 只对有逐字格位的对读章生效。完整接口见 `src/components/Reader/plugins.ts` 与 DESIGN.md。
+宿主把站点功能写成 `ReaderPlugin` 对象传给 `TextReader`，不要再用选择器抓阅读器 DOM。钩子：`onChapter`、`settings`、`toolbar`、`decorate`、`onCell`、`selectionActions`、`overlay`；`ReaderApi` 提供 `locate／scrollTo／rectOf／refresh／prefs／t／convert`，以及原地编辑 `edit`（`start／stop／read`，正文就地可打字，竖排也行）。`decorate`／`onCell`／`selectionActions`／`locate({cp})` 只对有逐字格位的对读章生效。完整接口见 `src/components/Reader/plugins.ts` 与 DESIGN.md。
 
 ### 统一阅读器（`TextReader`，overview#307）
 

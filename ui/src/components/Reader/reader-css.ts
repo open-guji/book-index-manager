@@ -556,6 +556,18 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
 .guji-reflow-heading.guji-reflow-h2 { font-size: 1.12em; letter-spacing: 0.05em; }
 .guji-reflow-heading.guji-reflow-h3 { font-size: 1em; letter-spacing: 0.02em; margin: 1.3em 0 0.65em; }
 .guji-reflow-heading.guji-reflow-h4, .guji-reflow-heading.guji-reflow-h5, .guji-reflow-heading.guji-reflow-h6 { font-size: 1em; letter-spacing: 0.02em; font-weight: 600; margin: 1.1em 0 0.55em; }
+/* 原地编辑（ReaderTextEditor）：排版同阅读版面，只加打字的提示；竖排随外层 .bim-rd-prose */
+.bim-rd-edit-p {
+  white-space: pre-wrap;
+  outline: none;
+  border-radius: 3px;
+  caret-color: ${bim('accent')};
+  cursor: text;
+  -webkit-user-modify: read-write-plaintext-only;
+}
+.bim-rd-edit-p:hover { box-shadow: 0 0 0 1px ${bim('rule')}; }
+.bim-rd-edit-p:focus { box-shadow: 0 0 0 1px ${bim('accent')}; }
+.bim-rd-edit-p[data-edited] { background: ${bim('mark-bg')}; }
 .guji-text-scroll-v {
   writing-mode: vertical-rl;
   text-orientation: upright;

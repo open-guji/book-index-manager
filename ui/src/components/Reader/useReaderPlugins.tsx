@@ -10,11 +10,12 @@ import { READER_WIDE_QUERY } from './reader-css';
 import { applyTextHighlights, textCellsOf, textIndex, TEXT_TOKEN } from './textHighlights';
 import {
     mergeDecorations, safely,
-    type CellDecoration, type CellHit, type ReaderApi, type ReaderCellInfo, type ReaderChapterCtx, type ReaderPlugin, type ReaderSelection, type SelectionAction,
+    type CellDecoration, type CellHit, type ReaderApi, type ReaderCellInfo, type ReaderChapterCtx, type ReaderEditApi, type ReaderPlugin, type ReaderSelection, type SelectionAction,
 } from './plugins';
 
 const NO_CELLS: ReadonlyArray<ReaderCellInfo> = [];
 const NO_STATE: ReadonlyMap<string, unknown> = new Map();
+const NO_EDIT: ReaderEditApi = { active: false, dirty: 0, start() {}, stop() {}, read: () => new Map() };
 const SELECTION_TEXT_MAX = 500;
 /** 滚到文字位置时，目标上方留的空（让开吸顶的工具条） */
 const SCROLL_MARGIN_TOP = 120;
@@ -83,6 +84,8 @@ export interface ReaderPluginRuntimeIn {
     selectedCharIds: ReadonlySet<string>;
     /** 滚到某格所在的段 */
     scrollToAnchor: (anchor: string) => void;
+    /** 原地编辑（`useReaderEdit` 的 api）；不传＝不支持，`start` 不做事 */
+    edit?: ReaderEditApi;
 }
 
 export interface ReaderPluginRuntime {
@@ -100,6 +103,7 @@ const EMPTY: ReaderPluginRuntime = {
 
 export function useReaderPlugins(inp: ReaderPluginRuntimeIn): ReaderPluginRuntime {
     const { plugins, ctx, prefs, setPrefs, t, convert, pages, textRootRef, shellTextRef, selectedCharIds, scrollToAnchor } = inp;
+    const edit = inp.edit ?? NO_EDIT;
 
     // ── onChapter：换章（含首章）取一次，结果按插件 id 存；晚到的上一章结果丢掉 ──
     const ctxKey = ctx ? `${ctx.entryId}\n${ctx.versionKey}\n${ctx.chapterKey}` : null;
@@ -211,10 +215,11 @@ export function useReaderPlugins(inp: ReaderPluginRuntimeIn): ReaderPluginRuntim
             setPref: setPrefs,
             t,
             convert,
+            edit,
         };
         // tick 不在 api 的字段里，但 refresh 后要让依赖 api 的修饰、设置块重算
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ctx, stateMap, cells, textCells, scrollTo, rectOf, locate, refresh, prefs, setPrefs, t, convert, tick]);
+    }, [ctx, stateMap, cells, textCells, scrollTo, rectOf, locate, refresh, prefs, setPrefs, t, convert, edit, tick]);
 
     // ── 修饰 ──
     const decorations = useMemo(() => {
