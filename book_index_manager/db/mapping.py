@@ -25,6 +25,7 @@ ENUMS = {
     'coll_subtype': ('work_collection', 'book_collection'),
     'entity_subtype': ('people', 'collective', 'dynasty', 'reign', 'office', 'place', 'seal', 'publisher'),
     'attested_status': ('extant', 'lost', 'partial', 'not_seen'),
+    'carrier': ('原石', '原器', '甲骨', '簡牘', '帛書', '墨跡', '磚瓦陶', '其他'),   # 非书册的实物载体（book.md §二·附）
 }
 
 
@@ -166,7 +167,7 @@ WORK = Record(
 
 BOOK = Record(
     'Book', 'book', 'B', {'type': 'book'},
-    cols=dict(COMMON, work_id=C(), edition=C(), edition_type=C('edition_type')),
+    cols=dict(COMMON, work_id=C(), edition=C(), edition_type=C('edition_type'), carrier=C('carrier')),
     flat={
         'publication_info': Flat({'place': C(col='pub_place'), 'publisher': C(col='pub_publisher'),
                                   'details': C(col='pub_details')}),
@@ -178,7 +179,9 @@ BOOK = Record(
                                       'dimensions': C(col='physical_dimensions'),
                                       'condition': C(col='physical_condition'), 'source': N}),
         'description': DESCRIPTION,
-        'external_ids': Flat({'zhsy_id': C()}),
+        # 各馆藏系统的编号（拓片、简牘等外部目录）；book-index schema 2026-12 加
+        'external_ids': Flat({'zhsy_id': C(), 'jicheng': C(), 'mingtu': C(), 'heji': C(), 'npm': C(),
+                              'kyoto_takuhon': C(), 'ihp_rub': C(), 'nlc_rubbing': C()}),
     },
     notes=('ai_note',),
     kids=dict(common_kids(emendated=False), **{
