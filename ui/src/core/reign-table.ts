@@ -1,7 +1,11 @@
 // 由 scripts/gen-reign-table.py 生成，勿手改。来源：book-index Entity subtype=reign。
-export const REIGN_TABLE_COUNT = 985;
+export const REIGN_TABLE_COUNT = 989;
 export const REIGN_TABLE_RAW = `hixidx4p62v5	共和		-841	-828	周	周/周代/先秦	召公、周公（一說共伯和）
+hixiz2yvsirk	前元		-179	-164	西漢	西漢/漢/前漢/兩漢/前後漢	劉恆
+hixiz2yvsirl	後元		-163	-157	西漢	西漢/漢/前漢/兩漢/前後漢	劉恆
+hixiz2yvsirm	前元		-156	-150	西漢	西漢/漢/前漢/兩漢/前後漢	劉啟
 hixidx4p62v4	中元		-149	-144	西漢	西漢/漢/前漢/兩漢/前後漢	劉啟
+hixiz2yvsirn	後元		-143	-141	西漢	西漢/漢/前漢/兩漢/前後漢	劉啟
 hixi1ubkeejj	建元		-140	-135	西漢	西漢/漢/前漢/兩漢/前後漢	劉徹
 hixi1ubkeejk	元光		-134	-129	西漢	西漢/漢/前漢/兩漢/前後漢	劉徹
 hixi1ubkeejl	元朔		-128	-123	西漢	西漢/漢/前漢/兩漢/前後漢	劉徹

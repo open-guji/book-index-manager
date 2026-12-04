@@ -62,13 +62,19 @@ function load() {
             start: Number(c[3]), end: c[4] === '' ? null : Number(c[4]),
             dynasty: c[5], dynastyNames: c[6] ? c[6].split('/') : [], ruler: c[7],
         };
-        rows.push(r);
-        byId.set(r.id, r);
-        for (const n of new Set([r.name, ...r.alts])) {
-            const k = norm(n);
-            const l = byName.get(k);
-            if (l) l.push(r); else byName.set(k, [r]);
-        }
+        add(r);
+    }
+    // 民國紀年不是年號，库里只有朝代条（中華民國，簡稱民國）；「民國十年」在近代书目里极常见，这里补一行：民國元年＝1912
+    add({ id: 'roc', name: '民國', alts: ['中華民國', '民国'], start: 1912, end: null, dynasty: '中華民國', dynastyNames: ['中華民國', '民國'], ruler: '' });
+}
+
+function add(r: ReignRow) {
+    rows!.push(r);
+    byId!.set(r.id, r);
+    for (const n of new Set([r.name, ...r.alts])) {
+        const k = norm(n);
+        const l = byName!.get(k);
+        if (l) l.push(r); else byName!.set(k, [r]);
     }
 }
 

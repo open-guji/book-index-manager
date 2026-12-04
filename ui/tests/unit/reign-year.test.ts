@@ -50,5 +50,14 @@ describe('公元换算', () => {
         expect(toAd(-1, 1)).toBe(-1);
         expect(toAd(-1, 2)).toBe(1);
     });
+    it('民國紀年：民國十年 → 1921，民國元年 → 1912', () => {
+        expect(resolveReignYear('民國十年')!.hits[0].ad).toBe(1921);
+        expect(resolveReignYear('中華民國元年')!.hits[0].ad).toBe(1912);
+    });
+    it('漢文景前元／後元', () => {
+        const r = resolveReignYear('孝文前元二年')!;
+        expect(r.hits.map(h => h.ad)).toContain(-178);
+        expect(resolveReignYear('後元二年')!.hits.map(h => h.ad)).toEqual(expect.arrayContaining([-162, -142, -87]));
+    });
     it('干支', () => { expect(ganzhi(1747)).toBe('丁卯'); expect(ganzhi(1984)).toBe('甲子'); });
 });
