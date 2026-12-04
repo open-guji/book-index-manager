@@ -71,7 +71,10 @@ export const SearchResultsTable: React.FC<SearchResultsTableProps> = ({ entries,
                         const cls = e.classification ? convert(e.classification) : '';
                         const tags: { label: string; cls: string }[] = [];
                         if (e.has_image) tags.push({ label: v.tagImage, cls: 'bim-sr-tag--img' });
-                        if (e.has_text || e.has_collated) tags.push({ label: v.tagText, cls: '' });
+                        if (e.has_site_text) tags.push({ label: v.tagReadable, cls: '' });
+                        else if (e.has_ext_text) tags.push({ label: v.tagExtText, cls: '' });
+                        // 老索引（还没有 has_site_text／has_ext_text 字段）：回落成原来的「文本」
+                        else if (e.has_site_text === undefined && e.has_ext_text === undefined && (e.has_text || e.has_collated)) tags.push({ label: v.tagText, cls: '' });
                         if (e.loss_status === 'lost') tags.push({ label: v.tagLost, cls: 'bim-sr-tag--lost' });
                         const sub = [who, eraText, cls].filter(Boolean).join(' · ');
                         return (

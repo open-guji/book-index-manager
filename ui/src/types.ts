@@ -196,8 +196,12 @@ export interface IndexEntry {
      * 只是此前漏在 IndexEntry 类型里声明，导致 IndexBrowser 里读取它时 tsc 报错。
      */
     measure_info?: string;
-    /** 是否有文字资源 */
+    /** 是否有文字资源（索引里为并集：站内文本或外链文本或整理本任一有） */
     has_text?: boolean;
+    /** 站内可阅读（book-text 有收；搜索索引字段 has_site_text，GUJI-359） */
+    has_site_text?: boolean;
+    /** 有外链文本（资源里有 types 含 text 的链接；搜索索引字段 has_ext_text，GUJI-359） */
+    has_ext_text?: boolean;
     /** 是否有图片资源 */
     has_image?: boolean;
     /** 是否有整理本 */
@@ -1151,6 +1155,8 @@ export interface RecommendedEntry {
     role?: string;
     edition?: string;
     has_text?: boolean;
+    has_site_text?: boolean;
+    has_ext_text?: boolean;
     has_image?: boolean;
     has_collated?: boolean;
     subtype?: string;
