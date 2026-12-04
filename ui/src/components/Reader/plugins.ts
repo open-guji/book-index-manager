@@ -82,6 +82,39 @@ export interface ReaderChapterCtx {
     viewport: 'wide' | 'narrow';
 }
 
+/** 原地编辑的一段（宿主给） */
+export interface ReaderEditParagraph {
+    /** 段的 key，宿主自定；`read()` 按它交回 */
+    key: string;
+    /** 初始文字：宿主给原文（底本字＋标点）。包原样放进可编辑块，不转繁简、不改标点样式 */
+    text: string;
+    /** 标题段的级别（1 起，同阅读版面的标题）；普通段不传 */
+    heading?: number;
+}
+
+export interface ReaderEditSession {
+    /** 本章各段，阅读顺序 */
+    paragraphs: ReadonlyArray<ReaderEditParagraph>;
+    /** 打开后滚到这段（段 key；一般是读者正在看的那段） */
+    focus?: string;
+}
+
+/**
+ * 原地编辑（0.67）：正文就地换成可直接打字的块，排版沿用阅读版面（竖排时也竖排）。
+ * 只对有逐字格位的章生效；比对、提交归宿主（读回文字自己比）。换章、换版本自动退出。
+ */
+export interface ReaderEditApi {
+    /** 本章正在编辑 */
+    active: boolean;
+    /** 改过的段数（随读者打字更新） */
+    dirty: number;
+    start(session: ReaderEditSession): void;
+    /** 退出编辑，正文恢复阅读排版；改动丢弃（要留先 `read()`） */
+    stop(): void;
+    /** 改过的段：key → 现在的文字。没改的段不在里面；不在编辑时为空 */
+    read(): Map<string, string>;
+}
+
 export interface ReaderApi {
     ctx: ReaderChapterCtx;
     /** 取某个插件 `onChapter` 的返回值（本章还没取到为 undefined） */
@@ -116,6 +149,8 @@ export interface ReaderApi {
     setPref(patch: Partial<ReaderPrefs>): void;
     t(key: string, vars?: Record<string, string | number>): string;
     convert(s: string): string;
+    /** 原地编辑（见 `ReaderEditApi`） */
+    edit: ReaderEditApi;
 }
 
 export interface ReaderPlugin {

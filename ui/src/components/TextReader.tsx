@@ -40,6 +40,7 @@ import {
 import { GujiWarpCanvas, loadImage, type PageWarpData } from './Reader/GujiWarpCanvas';
 import type { GujiPageInfo } from '../core/guji-pages';
 import { GujiTextViewer } from './Reader/GujiTextViewer';
+import { ReaderTextEditor, useReaderEdit } from './Reader/ReaderTextEditor';
 import { GapCard } from './Reader/GapCard';
 import type { ReaderGap } from '../core/gaps';
 import { ZoomPanBox, type ZoomPanHandle } from './Reader/ZoomPanBox';
@@ -946,11 +947,16 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
         [id, versionKey, chapterMeta, version, transport, viewport],
     );
     const scrollToAnchorFromPlugin = useCallback((anchor: string) => { if (effectiveChapter) goToAnchor(effectiveChapter, anchor); }, [effectiveChapter, goToAnchor]);
+    // 原地编辑：换章、换版本即退出
+    const editState = useReaderEdit(versionKey && chapterMeta ? `${id}\n${versionKey}\n${chapterMeta.file}` : null);
     const pluginRt = useReaderPlugins({
         plugins: allPlugins, ctx: pluginCtx, prefs, setPrefs, t: t as unknown as (key: string, vars?: Record<string, string | number>) => string, convert,
         pages: (warpData as any)?.pages as GujiPageInfo[] | undefined,
         textRootRef, shellTextRef, selectedCharIds, scrollToAnchor: scrollToAnchorFromPlugin,
+        edit: editState.api,
     });
+    const editing = editState.session != null;
+    useEffect(() => { if (editing) { setSelectedCharIds(prev => (prev.size ? new Set() : prev)); setSelectedFig(null); } }, [editing]);
 
     // ── 渲染 ──
     // 文本清单、目录未到（服务端渲染出的首屏也是这一态）：先出书名与正文骨架，不是一行小字（overview#359 P2-8）
@@ -1190,6 +1196,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
                             </p>
                         )}
                     </header>
+                    {editState.session ? <ReaderTextEditor state={editState} label={t('reader.editing')} /> : (
                     <HoverBound store={hover}>{(hoveredCharId) => (
                     <GujiTextViewer
                         pageData={warpData}
@@ -1234,6 +1241,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
                         gaps={gapList}
                     />
                     )}</HoverBound>
+                    )}
                 </article>
             )}
 

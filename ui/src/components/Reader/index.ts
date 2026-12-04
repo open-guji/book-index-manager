@@ -40,4 +40,5 @@ export type { ReaderEntityResolver } from './useChapterEntities';
 export { mergeDecorations } from './plugins';
 export type {
     ReaderPlugin, ReaderApi, ReaderChapterCtx, ReaderSettingsGroup, CellDecoration, ReaderCellInfo, CellHit, ReaderSelection, SelectionAction,
+    ReaderEditApi, ReaderEditParagraph, ReaderEditSession,
 } from './plugins';

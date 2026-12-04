@@ -50,7 +50,8 @@ book-index-ui 提供**可组合的 React 组件**，由宿主自由组合、布�
 | `selectionActions(sel, api)` | 选字浮条按钮（报错、改字等） |
 | `overlay(api)` | 浮层（桌面右下角，手机贴底） |
 
-  `ReaderApi` 提供 `ctx`、`state`、`cells`、`scrollTo`、`rectOf`、`locate({text}|{cp})`、`refresh`、`prefs/setPref`、`t`、`convert`。钩子抛错只记 console，不拖垮阅读器。
+  `ReaderApi` 提供 `ctx`、`state`、`cells`、`scrollTo`、`rectOf`、`locate({text}|{cp})`、`refresh`、`prefs/setPref`、`t`、`convert`、`edit`。钩子抛错只记 console，不拖垮阅读器。
+  **原地编辑**（`api.edit`，0.67）：宿主 `edit.start({ paragraphs: [{ key, text, heading? }], focus })` 后，正文就地换成可直接打字的段（`Reader/ReaderTextEditor.tsx`，`contenteditable`，排版同阅读版面，竖排时随外层竖排）；`edit.dirty` 是改过的段数，`edit.read()` 交回改过的段（key → 文字），`edit.stop()` 还原。包不比对、不提交，段落与初始文字都由宿主给（给原文，包不转繁简、不改标点样式）。只对有逐字格位的对读章生效；换章、换版本自动退出；有改动时关页先问。保存／取消按钮由宿主放（一般在 `overlay`）。
   **适用范围**：`decorate`／`onCell`／`selectionActions`／`locate({cp})` 作用于有逐字格位的对读章；整理本结构化渲染与 Markdown 章没有格位，这几项对它们不生效（`locate({text})` 在无格位章返回不透明记号 `t:…`，只供 `scrollTo`／`rectOf` 使用）。其余钩子对所有章生效。旧插槽 `settingsExtra` 等已在 0.66 删除。
 - 书影：`resolveImages`（须 `useCallback`）返回 `ReaderPageImage[]`；框格式 `bim-charbox-v0`，其他格式设 `boxFormat` 并配 `renderImageOverlay`。
 - 组件不改 URL：宿主在 `onLocationChange(loc, cause)` 里改地址。
