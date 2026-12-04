@@ -15,6 +15,7 @@ import {
     type EntityKind,
     type EntitySpan,
 } from '../../core/entity-annotations';
+import { reignYearLines } from '../../core/reign-year';
 import { ENTITY_TEXT_CSS } from './entity-text-css';
 import {
     cachedSummary,
@@ -287,7 +288,7 @@ export const EntityMark: React.FC<EntityMarkProps> = ({
         return (
             <span {...wrapProps} ref={wrapRef}>
                 <span className={cls}>{inner}</span>
-                {open && !touch.current && <EntityCard id={cardId} entityId={null} span={span} loader={null} buildHref={buildHref} onNavigate={onNavigate} />}
+                {open && !touch.current && <EntityCard id={cardId} entityId={null} span={span} label={label} loader={null} buildHref={buildHref} onNavigate={onNavigate} />}
             </span>
         );
     }
@@ -308,7 +309,7 @@ export const EntityMark: React.FC<EntityMarkProps> = ({
             >
                 {inner}
             </a>
-            {open && <EntityCard id={cardId} entityId={id} span={span} loader={loader} buildHref={buildHref} onNavigate={cardNewTab ? undefined : onCardNavigate} newTab={cardNewTab} sheet={sheet} onClose={closeNow} />}
+            {open && <EntityCard id={cardId} entityId={id} span={span} label={label} loader={loader} buildHref={buildHref} onNavigate={cardNewTab ? undefined : onCardNavigate} newTab={cardNewTab} sheet={sheet} onClose={closeNow} />}
         </span>
     );
 };
@@ -323,6 +324,8 @@ const EntityCard: React.FC<{
     /** null = 未收录：只写类别 */
     entityId: string | null;
     span: EntitySpan;
+    /** 正文里这段字（年号卡据此算「乾隆十二年」的公元年） */
+    label?: string;
     loader: { owner: object; load: EntitySummaryLoader } | null;
     buildHref: (id: string) => string;
     onNavigate?: EntityTextProps['onNavigate'];
@@ -330,9 +333,14 @@ const EntityCard: React.FC<{
     /** 触屏：贴底面板 + 关闭钮 */
     sheet?: boolean;
     onClose?: () => void;
-}> = ({ id, entityId, span, loader, buildHref, onNavigate, newTab, sheet, onClose }) => {
+}> = ({ id, entityId, span, label, loader, buildHref, onNavigate, newTab, sheet, onClose }) => {
     const { convert, t } = useI18n();
     const ref = useRef<HTMLSpanElement | null>(null);
+    // 年号＋数字年：换算公元年（已对上条目就只算那一条；没对上则按名查内置年号表）
+    const yearLines = useMemo(
+        () => (span.kind === 'reign' ? reignYearLines(label ?? span.text ?? '', entityId ?? undefined) : []),
+        [span.kind, span.text, label, entityId],
+    );
     const [align, setAlign] = useState<'start' | 'end'>('start');
     const [state, setState] = useState<CardState>(loader && entityId ? { status: 'loading' } : { status: 'ready', summary: null });
 
@@ -362,6 +370,7 @@ const EntityCard: React.FC<{
         return (
             <span ref={ref} id={id} role="tooltip" className="bim-et-card" data-align={align}>
                 <span className="bim-et-card-k">{convert(KIND_LABEL[span.kind])}</span>
+                {yearLines.map(l => <span key={l} className="bim-et-card-y">{convert(l)}</span>)}
             </span>
         );
     }
@@ -371,6 +380,7 @@ const EntityCard: React.FC<{
             {sheet && onClose && <SheetClose onClose={onClose} />}
             <span className="bim-et-card-k">{convert(KIND_LABEL[span.kind])}</span>
             {title && <span className="bim-et-card-t">{convert(title)}</span>}
+            {yearLines.map(l => <span key={l} className="bim-et-card-y">{convert(l)}</span>)}
             {summary?.meta && <span className="bim-et-card-m">{convert(summary.meta)}</span>}
             {summary?.description && <span className="bim-et-card-d">{convert(summary.description)}</span>}
             {state.status === 'loading' && <span className="bim-et-card-s">{convert('載入中…')}</span>}
