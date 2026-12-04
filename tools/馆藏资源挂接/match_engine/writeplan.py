@@ -18,6 +18,7 @@ SITES = {
     'bodleian': dict(id='bodleian', name='牛津大學博德利圖書館 Digital Bodleian', short_name='牛津', prefix='bodleian-', label='牛津博德利圖書館藏本：{edition}'),
     # 汉籍合璧站转存三馆（2026-12-04）：记录号＝站方详情／记录 ID；url＝站方详情页
     'sdlib': dict(id='sdlib', name='山東省古籍數字資源平台', short_name='山東古籍', prefix='sdlib-', label='{holder}藏本：{edition}', default_holder='山東省圖書館等'),
+    'gslib': dict(id='gslib', name='甘肅省圖書館古籍普查著錄', short_name='甘肅古籍', prefix='gslib-', label='{holder}藏本：{edition}', default_holder='甘肅省圖書館'),
     'hunan': dict(id='hnlib', name='湖南圖書館古籍庫', short_name='湖南古籍', prefix='hnlib-', label='{holder}藏本：{edition}', default_holder='湖南圖書館'),
     'berkeley': dict(id='berkeley', name='加州大學柏克萊分校東亞圖書館 中文善本', short_name='柏克萊', prefix='berkeley-', label='加州大學柏克萊分校藏本：{edition}'),
     'gujinlc': dict(id='nlc-guji', name='中華古籍智慧化服務平台（國家圖書館 guji.nlc.cn）', short_name='國圖新站', prefix='gujinlc-', label='{holder}藏本：{edition}', default_holder='國家圖書館'),
@@ -122,10 +123,10 @@ def make_item(source, rec, types=('image',)):
         if hid:
             md['shelfmark'] = hid
         url = rec['url']
-    elif source in ('sdlib', 'hunan', 'berkeley', 'gujinlc'):
+    elif source in ('sdlib', 'hunan', 'berkeley', 'gujinlc', 'gslib'):
         rid = rec['source_record_id']
         ex = rec.get('extra') or {}
-        md = {{'sdlib': 'sdlib_record', 'hunan': 'hnlib_record', 'berkeley': 'berkeley_record', 'gujinlc': 'gujinlc_record'}[source]: rid}
+        md = {{'sdlib': 'sdlib_record', 'hunan': 'hnlib_record', 'berkeley': 'berkeley_record', 'gujinlc': 'gujinlc_record', 'gslib': 'gslib_record'}[source]: rid}
         if ex.get('holder'):
             md['holder'] = ex['holder']
         hid = ex.get('holding_id') or ''
