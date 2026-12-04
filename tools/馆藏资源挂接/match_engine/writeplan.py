@@ -21,6 +21,8 @@ SITES = {
     'gslib': dict(id='gslib', name='甘肅省圖書館古籍普查著錄', short_name='甘肅古籍', prefix='gslib-', label='{holder}藏本：{edition}', default_holder='甘肅省圖書館'),
     'hunan': dict(id='hnlib', name='湖南圖書館古籍庫', short_name='湖南古籍', prefix='hnlib-', label='{holder}藏本：{edition}', default_holder='湖南圖書館'),
     'berkeley': dict(id='berkeley', name='加州大學柏克萊分校東亞圖書館 中文善本', short_name='柏克萊', prefix='berkeley-', label='加州大學柏克萊分校藏本：{edition}'),
+    # 书格（2026-12-04）：第三方整理的古籍影像分享站，资源页＝/view/<slug>/；记录号＝slug；holder＝页面「收藏来源」
+    'shuge': dict(id='shuge', name='書格', short_name='書格', prefix='shuge-', label='{holder}藏本：{edition}', default_holder=''),
     'gujinlc': dict(id='nlc-guji', name='中華古籍智慧化服務平台（國家圖書館 guji.nlc.cn）', short_name='國圖新站', prefix='gujinlc-', label='{holder}藏本：{edition}', default_holder='國家圖書館'),
     # C3 韩国 KORCIS（2026-10-26）：影像在韩国国立中央图书馆数字馆藏；url＝按国中自馆控制号（KOL…）的 GET 检索；记录号＝KORCIS rec_key
     'korcis': dict(id='nlk', name='韓國古文獻綜合目錄 KORCIS（韓國國立中央圖書館）', short_name='韓國國中', prefix='korcis-',
@@ -122,6 +124,13 @@ def make_item(source, rec, types=('image',)):
         hid = (rec.get('extra') or {}).get('holding_id') or ''
         if hid:
             md['shelfmark'] = hid
+        url = rec['url']
+    elif source == 'shuge':
+        rid = rec['source_record_id']
+        ex = rec.get('extra') or {}
+        md = dict(shuge_slug=rid)
+        if ex.get('holder'):
+            md['holder'] = ex['holder']
         url = rec['url']
     elif source in ('sdlib', 'hunan', 'berkeley', 'gujinlc', 'gslib'):
         rid = rec['source_record_id']
