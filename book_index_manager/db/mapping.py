@@ -152,7 +152,7 @@ DESCRIPTION = Flat({'text': C(col='description_text')})
 
 WORK = Record(
     'Work', 'work', 'W', {'type': 'work'},
-    cols=dict(COMMON, subtype=C('work_subtype'), original_title=C(), incipit=C(), dynasty=C(), period=C(), period_upper=C(), region=C(),
+    cols=dict(COMMON, subtype=C('work_subtype'), original_title=C(), incipit=C(), dynasty=C(), period=C(), period_upper=C(), region=C(), subject_place_ids=C('text[]'),
               loss_status=C('loss_status'), authenticity=C(), additional_works=C('jsonb')),
     flat={'description': DESCRIPTION},
     notes=('title_basis', 'dynasty_basis', 'period_basis', 'period_upper_basis', 'loss_status_evidence',
@@ -169,8 +169,8 @@ BOOK = Record(
     'Book', 'book', 'B', {'type': 'book'},
     cols=dict(COMMON, work_id=C(), edition=C(), edition_type=C('edition_type'), carrier=C('book_carrier')),
     flat={
-        'publication_info': Flat({'place': C(col='pub_place'), 'publisher': C(col='pub_publisher'),
-                                  'details': C(col='pub_details')}),
+        'publication_info': Flat({'place': C(col='pub_place'), 'place_id': C(col='pub_place_id'),
+                                  'publisher': C(col='pub_publisher'), 'details': C(col='pub_details')}),
         'dating': Flat({'certainty': C(col='dating_certainty'), 'source': C(col='dating_source'), 'basis': N,
                         'era': C(col='dating_era'), 'reign': C(col='dating_reign'), 'year': C('int', 'dating_year'),
                         'year_range': C('int2', 'dating_year_range'),
@@ -316,6 +316,7 @@ REFS = [
     ('member_of', 'collection_id', ('collection',)),
     ('index_entry', 'source_bid', ('work',)),
     ('book_seal_mark', 'seal_id', ('entity',)),
+    ('book', 'pub_place_id', ('entity',)),
     ('book_base_edition', 'book_id', ('book',)),
     ('person', 'native_place_entity_id', ('entity',)),
     ('office', 'base_office_id', ('entity',)),
