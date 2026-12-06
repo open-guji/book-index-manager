@@ -390,7 +390,8 @@ describe('TextReader（整理本章）', () => {
         const bar = container.querySelector('.bim-rd-ttl')!;
         fireEvent.click(within(bar as HTMLElement).getByRole('link', { name: '直齋書錄解題' }));
         expect(onNavigate).toHaveBeenCalledWith('w1');
-        await waitFor(() => expect(bar.querySelector('.bim-rd-cur')?.textContent).toMatch(/^卷1/));
+        // 2026-12 改版：当前卷在工具条「翻阅」组里（上一卷与下一卷之间）
+        await waitFor(() => expect(container.querySelector('.bim-rd-bar .bim-rd-nav .bim-rd-cur')?.textContent).toMatch(/^卷1/));
         // 没有作者数据：不出作者行，不编造
         const { container: c2 } = mountCE();
         await waitFor(() => expect(c2.querySelector('h1')).toBeTruthy());

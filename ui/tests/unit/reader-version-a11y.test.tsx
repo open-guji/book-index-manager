@@ -100,13 +100,20 @@ describe('閱讀器「版本」下拉框（#235）', () => {
     it('两份以上：工具条上出下拉框，默认选 primary，选项文字是 version_label · source_name', () => {
         const { container } = render(<Shell versions={SHIXU} />);
         const select = screen.getByRole('combobox', { name: '來源' }) as HTMLSelectElement;
-        expect(select.closest('.bim-rd-tools')).toBeTruthy();
+        expect(select.closest('.bim-rd-bar .bim-rd-grp-src')).toBeTruthy();
         expect(select.value).toBe('wikisource-01');
         expect([...select.options].map(o => o.textContent)).toEqual(['詩序 · 維基文庫', '詩序（Kanripo WYG 本）']);
         expect(srcLine(container)).toBe('出處 維基文庫授權 CC BY-SA 4.0');
         const link = container.querySelector('.bim-rd-src a') as HTMLAnchorElement;
         expect(link.getAttribute('href')).toBe('https://zh.wikisource.org/wiki/詩序');
         expect(link.getAttribute('target')).toBe('_blank');
+    });
+
+    it('versionSelect=false（宿主自己画「文本」选择）：工具条不出下拉框，正文末尾出处照旧', () => {
+        const { container } = render(<Shell versions={SHIXU} versionSelect={false} />);
+        expect(screen.queryByRole('combobox', { name: '來源' })).toBeNull();
+        expect(container.querySelector('.bim-rd-grp-src')).toBeNull();
+        expect(srcLine(container)).toBe('出處 維基文庫授權 CC BY-SA 4.0');
     });
 
     it('primary 不在第一位也默认选它；宿主给了 currentVersionKey 就用宿主的', () => {
@@ -260,8 +267,11 @@ describe('Q4 点击区 ≥44×44（390 宽 / 触屏；伪元素扩热区，外�
         expect(ruleFor(block, '.bim-rd-ver select')).toMatch(/min-height: 44px/);
 
         render(<Shell properNameToggle versions={TWO} />);
-        const tools = document.querySelector('.bim-rd-tools')!;
-        const t = (name: string) => tools.querySelector(`[aria-label="${name}"]`) ?? [...tools.querySelectorAll('button')].find(b => b.textContent?.includes(name));
+        // 2026-12 改版：目录在「翻阅」组，字号、设置在「怎么看」组，都在 .bim-rd-bar 上
+        const tools = document.querySelector('.bim-rd-bar')!;
+        expect(ruleFor(block, '.bim-rd-bar .bim-rd-t')).toMatch(/position: relative/);
+        expectHitArea44(ruleFor(block, '.bim-rd-bar .bim-rd-t::after'));
+        const t = (name: string) => tools.querySelector(`button[aria-label="${name}"]`) ?? [...tools.querySelectorAll('button')].find(b => b.textContent?.includes(name));
         for (const name of ['目錄', '縮小字號', '放大字號', '閱讀設置']) {
             expect(t(name)?.classList.contains('bim-rd-t'), name).toBe(true);
         }

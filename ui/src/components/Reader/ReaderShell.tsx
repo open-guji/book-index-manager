@@ -128,6 +128,8 @@ export interface ReaderShellProps {
      * 宿主换上新版本的目录（toc 换了一份）后，组件自动选中新目录的第一卷，不保留卷号。
      */
     onVersionChange?: (key: string) => void;
+    /** 工具条上画版本下拉框（缺省 true；宿主自己画「文本」选择时 false，正文末尾的出处照旧） */
+    versionSelect?: boolean;
     /** 正文末尾的「出处 · 授权」一行；默认有 versions 时显示，宿主自己画出处时可关掉 */
     versionSource?: boolean;
     /**
@@ -139,8 +141,11 @@ export interface ReaderShellProps {
     customImagePanel?: React.ReactNode;
     /** 插件的设置块（`ReaderPlugin.settings`，TextReader 已按 order 排好）；`group` 为已有组名则并进该组，否则新开一组 */
     pluginSettings?: ReaderShellPluginSetting[];
-    /** 插件的工具条按钮：`subtitle` 在书名后，`actions` 在右侧；窄屏改放进设置抽屉的「更多」组 */
-    pluginToolbar?: { subtitle?: React.ReactNode; actions?: React.ReactNode };
+    /**
+     * 插件的工具条按钮：`subtitle` 在书名行，`source` 在工具条中段「文本」组，`actions` 在右侧，`primary` 在最右（主按钮）。
+     * 窄屏 `subtitle`／`actions` 改放进设置抽屉的「更多」组，`source`／`primary` 留在工具条上
+     */
+    pluginToolbar?: Partial<Record<'subtitle' | 'source' | 'actions' | 'primary', React.ReactNode>>;
     /** 插件浮层，渲染在阅读器根节点末尾（样式见 `.bim-rd-overlay`：桌面右下角，窄屏贴底） */
     pluginOverlay?: React.ReactNode;
     /** 正文容器元素（插件的文本定位用）；TextReader 内部使用 */
@@ -359,7 +364,7 @@ export function ReaderShell({
     contentLoading = false,
     editing = false,
     pagerUnit: pagerUnitProp,
-    versions, currentVersionKey, onVersionChange, versionSource = true, keepChapterOnVersionChange = false,
+    versions, currentVersionKey, onVersionChange, versionSource = true, versionSelect = true, keepChapterOnVersionChange = false,
     customImagePanel, isWarpMode, showPreserveMargins = true,
     pluginSettings, pluginToolbar, pluginOverlay, textRootRef: textRootOut,
     children, className, style,
@@ -713,67 +718,33 @@ export function ReaderShell({
                 textRef.current?.scrollIntoView?.({ block: 'start' });
             }}>{t('reader.skipToText')}</a>
 
-            <div className="bim-rd-bar" ref={barRef}>
-                {backHref && (
-                    <a className="bim-rd-back" href={backHref} aria-label={t('reader.backAria', { label: backLabel })}>
-                        <span aria-hidden="true">‹</span><span className="bim-rd-tlabel" aria-hidden="true">{backLabel}</span>
-                    </a>
-                )}
-                {(title || subtitle || byline || current || (!drawer && pluginToolbar?.subtitle)) && (
-                    <p className="bim-rd-ttl" style={{ margin: 0 }}>
-                        {title && <b>{title}</b>}
-                        {byline && <span className="bim-rd-by">{byline}</span>}
-                        {current && <><span className="bim-rd-dot" aria-hidden="true" /><span className="bim-rd-cur">{current}</span></>}
-                        {subtitle && <span className="bim-rd-ttl-src">{subtitle}</span>}
-                        {!drawer && pluginToolbar?.subtitle && <span className="bim-rd-ttl-src">{pluginToolbar.subtitle}</span>}
-                    </p>
-                )}
-                <div className="bim-rd-tools" role="group" aria-label={t('reader.settings')}>
-                    {versions && versions.length > 1 && (
-                        <>
-                            <label className="bim-rd-ver" title={version ? convert(readerVersionOptionLabel(version)) : undefined}>
-                                <span className="bim-rd-tlabel">{t('reader.version')}</span>
-                                {/* 窄屏工具条放不下版本全名：只露「版本▾」，原生下拉透明地盖在上面 */}
-                                <span className="bim-rd-ver-short" aria-hidden="true">{t('reader.versionShort')}</span>
-                                <select
-                                    aria-label={t('reader.version')}
-                                    value={versionKey ?? ''}
-                                    onChange={e => changeVersion(e.target.value)}
-                                >
-                                    {versions.map(v => (
-                                        <option key={v.key} value={v.key}>{convert(readerVersionOptionLabel(v))}</option>
-                                    ))}
-                                </select>
-                            </label>
-                            <span className="bim-rd-sep" aria-hidden="true" />
-                        </>
+            {/* 书名行（2026-12 改版）：书名·版本、作者、版本号芯片；随页面滚走，吸顶的只有下面的工具条 */}
+            {(backHref || title || subtitle || byline || (!drawer && pluginToolbar?.subtitle)) && (
+                <div className="bim-rd-head">
+                    {backHref && (
+                        <a className="bim-rd-back" href={backHref} aria-label={t('reader.backAria', { label: backLabel })}>
+                            <span aria-hidden="true">‹</span><span className="bim-rd-tlabel" aria-hidden="true">{backLabel}</span>
+                        </a>
                     )}
-                    {pager && (prev || next) && (
-                        /* 上一章／下一章（overview#308）：窄屏上工具条放不下，翻卷交给正文底部的翻页卡片 */
-                        <span className="bim-rd-nav bim-rd-hide-narrow" role="group" aria-label={t('reader.pagerGroup', { unit: pagerUnit })}>
-                            <button
-                                type="button"
-                                className="bim-rd-t"
-                                aria-label={t('reader.prevUnit', { unit: pagerUnit })}
-                                title={prev
-                                    ? (typeof prev.label === 'string' && prev.label ? t('reader.prevUnitTitle', { unit: pagerUnit, label: prev.label }) : t('reader.prevUnit', { unit: pagerUnit }))
-                                    : t('reader.firstUnit', { unit: pagerUnit })}
-                                disabled={!prev}
-                                onClick={() => prev && handleSelect(prev.key)}
-                            ><IconPrev /></button>
-                            <button
-                                type="button"
-                                className="bim-rd-t"
-                                aria-label={t('reader.nextUnit', { unit: pagerUnit })}
-                                title={next
-                                    ? (typeof next.label === 'string' && next.label ? t('reader.nextUnitTitle', { unit: pagerUnit, label: next.label }) : t('reader.nextUnit', { unit: pagerUnit }))
-                                    : t('reader.lastUnit', { unit: pagerUnit })}
-                                disabled={!next}
-                                onClick={() => next && handleSelect(next.key)}
-                            ><IconNext /></button>
-                        </span>
+                    {(title || subtitle || byline || (!drawer && pluginToolbar?.subtitle)) && (
+                        <p className="bim-rd-ttl" style={{ margin: 0 }}>
+                            {title && <b>{title}</b>}
+                            {byline && <span className="bim-rd-by">{byline}</span>}
+                            {subtitle && <span className="bim-rd-ttl-src">{subtitle}</span>}
+                            {!drawer && pluginToolbar?.subtitle && <span className="bim-rd-ttl-src bim-rd-ttl-plug">{pluginToolbar.subtitle}</span>}
+                        </p>
                     )}
-                    {pager && (prev || next) && <span className="bim-rd-sep bim-rd-hide-narrow" aria-hidden="true" />}
+                </div>
+            )}
+
+            {/*
+              工具条按用途分三组，组间留白，不再一字排开：
+                ① 看哪里：目录、书影、上一章｜当前章｜下一章
+                ② 看哪份：文本版本（宿主的「文本／对校」选择也放这里，slot=source）
+                ③ 怎么看：原繁简、字号、阅读设置、插件动作（下载…），最右是宿主的主按钮（slot=primary，如「编辑正文」）
+            */}
+            <div className="bim-rd-bar" ref={barRef} data-editing={editing ? '' : undefined}>
+                <div className="bim-rd-grp bim-rd-grp-nav" role="group" aria-label={t('reader.groupNav')}>
                     <button
                         ref={tocBtnRef}
                         type="button"
@@ -792,9 +763,61 @@ export function ReaderShell({
                     >
                         <IconImage />{t('reader.images')}
                     </button>
-                    <span className="bim-rd-sep" aria-hidden="true" />
+                    {((pager && (prev || next)) || current) && (
+                        /* 上一章／当前章／下一章（overview#308）：窄屏上工具条放不下，翻卷交给正文底部的翻页卡片 */
+                        <span className="bim-rd-nav bim-rd-hide-narrow" role="group" aria-label={t('reader.pagerGroup', { unit: pagerUnit })}>
+                            {pager && (prev || next) && (
+                                <button
+                                    type="button"
+                                    className="bim-rd-t"
+                                    aria-label={t('reader.prevUnit', { unit: pagerUnit })}
+                                    title={prev
+                                        ? (typeof prev.label === 'string' && prev.label ? t('reader.prevUnitTitle', { unit: pagerUnit, label: prev.label }) : t('reader.prevUnit', { unit: pagerUnit }))
+                                        : t('reader.firstUnit', { unit: pagerUnit })}
+                                    disabled={!prev}
+                                    onClick={() => prev && handleSelect(prev.key)}
+                                ><IconPrev /></button>
+                            )}
+                            {current && <span className="bim-rd-cur" title={typeof current === 'string' ? current : undefined}>{current}</span>}
+                            {pager && (prev || next) && (
+                                <button
+                                    type="button"
+                                    className="bim-rd-t"
+                                    aria-label={t('reader.nextUnit', { unit: pagerUnit })}
+                                    title={next
+                                        ? (typeof next.label === 'string' && next.label ? t('reader.nextUnitTitle', { unit: pagerUnit, label: next.label }) : t('reader.nextUnit', { unit: pagerUnit }))
+                                        : t('reader.lastUnit', { unit: pagerUnit })}
+                                    disabled={!next}
+                                    onClick={() => next && handleSelect(next.key)}
+                                ><IconNext /></button>
+                            )}
+                        </span>
+                    )}
+                </div>
+                {((versionSelect && versions && versions.length > 1) || pluginToolbar?.source) && (
+                    <div className="bim-rd-grp bim-rd-grp-src" role="group" aria-label={t('reader.groupSource')}>
+                        {versionSelect && versions && versions.length > 1 && (
+                            <label className="bim-rd-ver" title={version ? convert(readerVersionOptionLabel(version)) : undefined}>
+                                <span className="bim-rd-tlabel">{t('reader.version')}</span>
+                                {/* 窄屏工具条放不下版本全名：只露「版本▾」，原生下拉透明地盖在上面 */}
+                                <span className="bim-rd-ver-short" aria-hidden="true">{t('reader.versionShort')}</span>
+                                <select
+                                    aria-label={t('reader.version')}
+                                    value={versionKey ?? ''}
+                                    onChange={e => changeVersion(e.target.value)}
+                                >
+                                    {versions.map(v => (
+                                        <option key={v.key} value={v.key}>{convert(readerVersionOptionLabel(v))}</option>
+                                    ))}
+                                </select>
+                            </label>
+                        )}
+                        {pluginToolbar?.source}
+                    </div>
+                )}
+                <div className="bim-rd-tools" role="group" aria-label={t('reader.settings')}>
                     <ScriptSwitch prefs={prefs} onPrefsChange={onPrefsChange} origAvailable={origScriptAvailable} />
-                    <span className="bim-rd-sep" aria-hidden="true" />
+                    <span className="bim-rd-sep bim-rd-bb-dup" aria-hidden="true" />
                     <button
                         type="button"
                         className="bim-rd-t bim-rd-fs bim-rd-bb-dup"
@@ -809,7 +832,6 @@ export function ReaderShell({
                         disabled={fs >= FONT_SIZE_STEPS[FONT_SIZE_STEPS.length - 1]}
                         onClick={() => onPrefsChange({ fontSize: stepFontSize(prefs.fontSize, 1) })}
                     >A+</button>
-                    <span className="bim-rd-sep" aria-hidden="true" />
                     <button
                         ref={setBtnRef}
                         type="button"
@@ -820,6 +842,7 @@ export function ReaderShell({
                     ><IconSettings /><span className="bim-rd-tlabel">{t('reader.settings')}</span></button>
                     {!drawer && pluginToolbar?.actions}
                 </div>
+                {pluginToolbar?.primary && <div className="bim-rd-grp bim-rd-grp-primary">{pluginToolbar.primary}</div>}
             </div>
 
             <div className="bim-rd-body" style={{ ['--bimrd-toc-w' as string]: `${tocW}px` }}>

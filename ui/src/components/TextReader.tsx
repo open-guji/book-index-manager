@@ -132,6 +132,10 @@ export interface TextReaderProps {
      */
     hideSupersededVersions?: boolean;
     /**
+     * 工具条上自带的「來源」版本下拉框。缺省 true；宿主自己画「文本」选择（插件 toolbar slot=source，经 `api.versions`／`api.setVersion` 换版本）时传 false。
+     */
+    versionSelect?: boolean;
+    /**
      * 阅读器自己取对读数据时，storage 没有 `getTextFile`（本地／bundle 模式）就退回 `fetch(<base>/<id>/<key>/<file>)`，如 `/data/items`。
      * 不传且 storage 也没有 `getTextFile` 则不自取。
      */
@@ -352,6 +356,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
     id, transport, versionKey: versionKeyProp, chapter: chapterProp, onLocationChange, onNavigate, anchor: anchorProp,
     title, subtitle, resolveImages, resolveFacsimile, renderImageOverlay, imagePanel, allowVertical, onReportError, revisedAt, backHref, backLabel,
     resolveWarpData, textFileBase, onChapterData, hideSupersededVersions = true, warpData: warpDataProp, resolveEntities, onEntityNavigate, plugins: pluginsProp,
+    versionSelect = true,
     className, style,
 }) => {
     const { t, convert } = useI18n();
@@ -947,6 +952,12 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
         [id, versionKey, chapterMeta, version, transport, viewport],
     );
     const scrollToAnchorFromPlugin = useCallback((anchor: string) => { if (effectiveChapter) goToAnchor(effectiveChapter, anchor); }, [effectiveChapter, goToAnchor]);
+    // 插件看到的版本表（宿主自己画「文本」选择用）
+    const pluginVersions = useMemo(
+        () => (manifest?.versions ?? []).map(v => ({ key: v.key, label: convert(textVersionLabel(v)), primary: v.key === defaultKey })),
+        [manifest, convert, defaultKey],
+    );
+    const handleVersionChangeSync = useCallback((k: string) => { void handleVersionChange(k); }, [handleVersionChange]);
     // 原地编辑：换章、换版本即退出
     const editState = useReaderEdit(versionKey && chapterMeta ? `${id}\n${versionKey}\n${chapterMeta.file}` : null);
     const pluginRt = useReaderPlugins({
@@ -954,6 +965,8 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
         pages: (warpData as any)?.pages as GujiPageInfo[] | undefined,
         textRootRef, shellTextRef, selectedCharIds, scrollToAnchor: scrollToAnchorFromPlugin,
         edit: editState.api,
+        versions: pluginVersions,
+        setVersion: handleVersionChangeSync,
     });
     const editing = editState.session != null;
     useEffect(() => { if (editing) { setSelectedCharIds(prev => (prev.size ? new Set() : prev)); setSelectedFig(null); } }, [editing]);
@@ -1174,6 +1187,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
             onPrefsChange={setPrefs}
             versions={readerVersions.length > 1 ? readerVersions : undefined}
             currentVersionKey={readerVersions.length > 1 ? version.key : undefined}
+            versionSelect={versionSelect}
             onVersionChange={handleVersionChange}
             keepChapterOnVersionChange
             versionSource
@@ -1197,7 +1211,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
                             </p>
                         )}
                     </header>
-                    {editState.session ? <ReaderTextEditor state={editState} label={t('reader.editing')} /> : (
+                    {editState.session ? <ReaderTextEditor state={editState} label={t('reader.editing')} onVisiblePage={handleVisiblePage} /> : (
                     <HoverBound store={hover}>{(hoveredCharId) => (
                     <GujiTextViewer
                         pageData={warpData}

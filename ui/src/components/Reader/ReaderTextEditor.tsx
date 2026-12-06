@@ -126,6 +126,7 @@ const EditBlock = React.memo(function EditBlock({ p, editable, register }: {
         suppressContentEditableWarning: true,
         spellCheck: false,
         'data-edit-key': p.key,
+        'data-page': p.page,
     } as const;
     if (!p.heading) return <p {...common} className="guji-reflow-paragraph bim-rd-edit-p">{p.text}</p>;
     const level = Math.max(1, Math.min(5, p.heading));
@@ -137,10 +138,14 @@ export interface ReaderTextEditorProps {
     state: ReaderEditState;
     /** 可编辑区的说明（读屏） */
     label?: string;
+    /**
+     * 编辑时读者看到（滚到、点进）的段所在书影页（段带 `page` 才有）。阅读器拿它翻书影，编辑时照样对读。
+     */
+    onVisiblePage?: (page: number) => void;
 }
 
 /** 编辑中的正文：替换 GujiTextViewer 放在同一个位置 */
-export function ReaderTextEditor({ state, label }: ReaderTextEditorProps) {
+export function ReaderTextEditor({ state, label, onVisiblePage }: ReaderTextEditorProps) {
     const { session, register, touched } = state;
     const rootRef = useRef<HTMLDivElement | null>(null);
     const [editable] = useState<'plaintext-only' | 'true'>(() => (typeof document !== 'undefined' && plaintextOnlySupported() ? 'plaintext-only' : 'true'));
@@ -162,8 +167,46 @@ export function ReaderTextEditor({ state, label }: ReaderTextEditorProps) {
         if (typeof window !== 'undefined') window.scrollBy?.(0, -SCROLL_MARGIN_TOP);
     }, [session, focusKey]);
 
+    // 对读：滚动时取视口里第一段（横排看上沿，竖排看右沿）的页；点进某段、在段里打字时取那段的页
+    const pageCb = useRef(onVisiblePage);
+    pageCb.current = onVisiblePage;
+    const lastPage = useRef<number | null>(null);
+    const emitPage = useCallback((el: Element | null | undefined) => {
+        const n = Number(el?.getAttribute('data-page'));
+        if (!el || !Number.isFinite(n) || n <= 0 || n === lastPage.current) return;
+        lastPage.current = n;
+        pageCb.current?.(n);
+    }, []);
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!root || !session || typeof window === 'undefined') return;
+        lastPage.current = null;
+        let raf = 0;
+        const box = root.closest<HTMLElement>('.bim-rd-vertical .bim-rd-prose');
+        const pick = () => {
+            raf = 0;
+            const blocks = root.querySelectorAll<HTMLElement>('[data-edit-key][data-page]');
+            if (box) {
+                const edge = box.getBoundingClientRect().right;
+                for (const b of blocks) { const r = b.getBoundingClientRect(); if (r.left < edge - 8) { emitPage(b); return; } }
+                return;
+            }
+            const top = SCROLL_MARGIN_TOP;
+            for (const b of blocks) { const r = b.getBoundingClientRect(); if (r.bottom > top) { emitPage(b); return; } }
+        };
+        const schedule = () => { if (!raf) raf = requestAnimationFrame(pick); };
+        schedule();
+        const target: HTMLElement | Window = box ?? window;
+        target.addEventListener('scroll', schedule, { passive: true });
+        return () => { target.removeEventListener('scroll', schedule); if (raf) cancelAnimationFrame(raf); };
+    }, [session, state.serial, emitPage]);
+    const onFocusIn = useCallback((e: React.FocusEvent<HTMLDivElement>) => {
+        emitPage((e.target as HTMLElement).closest?.('[data-edit-key]'));
+    }, [emitPage]);
+
     const onInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
         const el = (e.target as HTMLElement).closest?.<HTMLElement>('[data-edit-key]');
+        emitPage(el);
         const key = el?.getAttribute('data-edit-key');
         if (!el || !key) return;
         if (touched(key)) el.setAttribute('data-edited', '');
@@ -196,9 +239,11 @@ export function ReaderTextEditor({ state, label }: ReaderTextEditorProps) {
             aria-label={label}
             data-testid="reader-text-editor"
             onInput={onInput}
+            onFocus={onFocusIn}
             onPaste={onPaste}
             onKeyDown={onKeyDown}
         >
+            {session.hint && <p className="bim-rd-edit-hint" role="note">{session.hint}</p>}
             <div className="guji-text-reflow-view" key={state.serial}>
                 {session.paragraphs.map((p) => <EditBlock key={p.key} p={p} editable={editable} register={register} />)}
             </div>

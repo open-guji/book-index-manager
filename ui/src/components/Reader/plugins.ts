@@ -16,6 +16,8 @@ import type { IndexStorage } from '../../storage/types';
 import type { TextChapter, TextVersion } from '../../core/text-model';
 import type { ReaderPrefs } from './prefs';
 
+export type ReaderToolbarSlot = 'subtitle' | 'source' | 'actions' | 'primary';
+
 /** 设置面板的组：已有组名并进原组，其它字符串新开一组 */
 export type ReaderSettingsGroup = 'text' | 'annotate' | 'layout' | 'more' | (string & {});
 
@@ -90,6 +92,8 @@ export interface ReaderEditParagraph {
     text: string;
     /** 标题段的级别（1 起，同阅读版面的标题）；普通段不传 */
     heading?: number;
+    /** 这段起首所在的书影页（逐字数据的页号）。给了，编辑时读者滚到这段、或在这段里打字，书影就翻到这页（保留对读） */
+    page?: number;
 }
 
 export interface ReaderEditSession {
@@ -97,6 +101,8 @@ export interface ReaderEditSession {
     paragraphs: ReadonlyArray<ReaderEditParagraph>;
     /** 打开后滚到这段（段 key；一般是读者正在看的那段） */
     focus?: string;
+    /** 编辑区顶上的一行说明（宿主的话，如「直接在正文里改，改完点检查改动」）；不给不出 */
+    hint?: string;
 }
 
 /**
@@ -151,6 +157,10 @@ export interface ReaderApi {
     convert(s: string): string;
     /** 原地编辑（见 `ReaderEditApi`） */
     edit: ReaderEditApi;
+    /** 本条目可读的各版本（阅读页规则过滤后），阅读顺序；宿主自己画「文本」选择时用 */
+    versions: ReadonlyArray<{ key: string; label: string; primary: boolean }>;
+    /** 换到本条目的另一版本（尽量留在对应的章），同阅读器自带的版本选择 */
+    setVersion(key: string): void;
 }
 
 export interface ReaderPlugin {
@@ -170,10 +180,13 @@ export interface ReaderPlugin {
     };
 
     /**
-     * 工具条：`subtitle`＝书名后的小字位，`actions`＝右侧动作位。
-     * 窄屏由包收进设置抽屉的「更多」组，宿主不必判断宽窄。
+     * 工具条（2026-12 改版）：
+     * - `subtitle`＝书名行里的小字位（版本号芯片等）；
+     * - `source`＝工具条中段「文本」位（文本来源、对校这类换内容的选择），窄屏也留在工具条上；
+     * - `actions`＝右侧动作位（下载等），窄屏收进设置抽屉的「更多」组；
+     * - `primary`＝最右的主按钮位（如「编辑正文」），醒目样式由宿主给 `bim-rd-primary` 类，窄屏也留在工具条上。
      */
-    toolbar?: { slot: 'subtitle' | 'actions'; order?: number; render(api: ReaderApi): React.ReactNode };
+    toolbar?: { slot: ReaderToolbarSlot; order?: number; render(api: ReaderApi): React.ReactNode };
 
     /** 按格位修饰字。返回 key 为格位的 Map；包统一渲染 */
     decorate?(api: ReaderApi): ReadonlyMap<string, CellDecoration> | undefined;

@@ -80,14 +80,35 @@ describe('阅读器插件', () => {
         expect(container.querySelector('button[aria-pressed][title="切换外挂现代断句标点"]')).not.toBeNull();
     });
 
-    it('toolbar：subtitle、actions 宽屏在工具条上', async () => {
+    it('toolbar：subtitle 在书名行；source 在「文本」组、actions 在右侧、primary 在最右（宽屏）', async () => {
         const plugins: ReaderPlugin[] = [
             { id: 't1', toolbar: { slot: 'subtitle', render: () => <u data-testid="tb-sub">v1</u> } },
             { id: 't2', toolbar: { slot: 'actions', render: () => <u data-testid="tb-act">dl</u> } },
+            { id: 't3', toolbar: { slot: 'source', render: () => <u data-testid="tb-src">src</u> } },
+            { id: 't4', toolbar: { slot: 'primary', render: () => <u data-testid="tb-pri">edit</u> } },
         ];
         const { container } = await setup(plugins);
-        expect(container.querySelector('.bim-rd-bar')!.contains(screen.getByTestId('tb-sub'))).toBe(true);
-        expect(container.querySelector('.bim-rd-bar')!.contains(screen.getByTestId('tb-act'))).toBe(true);
+        expect(container.querySelector('.bim-rd-head')!.contains(screen.getByTestId('tb-sub'))).toBe(true);
+        expect(container.querySelector('.bim-rd-bar .bim-rd-tools')!.contains(screen.getByTestId('tb-act'))).toBe(true);
+        expect(container.querySelector('.bim-rd-bar .bim-rd-grp-src')!.contains(screen.getByTestId('tb-src'))).toBe(true);
+        const bar = container.querySelector('.bim-rd-bar')!;
+        expect(bar.lastElementChild!.classList.contains('bim-rd-grp-primary')).toBe(true);
+        expect(bar.lastElementChild!.contains(screen.getByTestId('tb-pri'))).toBe(true);
+    });
+
+    it('toolbar：窄屏 source、primary 仍留在工具条上', async () => {
+        const orig = window.matchMedia;
+        window.matchMedia = ((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as never;
+        try {
+            const plugins: ReaderPlugin[] = [
+                { id: 't3', toolbar: { slot: 'source', render: () => <u data-testid="tb-src">src</u> } },
+                { id: 't4', toolbar: { slot: 'primary', render: () => <u data-testid="tb-pri">edit</u> } },
+            ];
+            const { container } = await setup(plugins);
+            await waitFor(() => expect(container.querySelector('.bim-rd-bb')).not.toBeNull());
+            expect(container.querySelector('.bim-rd-bar')!.contains(screen.getByTestId('tb-src'))).toBe(true);
+            expect(container.querySelector('.bim-rd-bar')!.contains(screen.getByTestId('tb-pri'))).toBe(true);
+        } finally { window.matchMedia = orig; }
     });
 
     it('toolbar：窄屏收进设置抽屉的「更多」组', async () => {

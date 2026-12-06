@@ -81,6 +81,27 @@ describe('原地编辑', () => {
         expect(screen.getByTestId('dirty').textContent).toBe('off');
     });
 
+    it('宿主给 hint 就在编辑区顶上出一行说明；段带 page 时写在 data-page 上（编辑时书影按它翻页）', async () => {
+        const { box, plugin } = capture();
+        await setup([plugin]);
+        await waitFor(() => expect(box.api).not.toBeNull());
+        act(() => box.api!.edit.start({ paragraphs: paras.map((p) => ({ ...p, page: 3 })), hint: '直接在正文里改' }));
+        const ed = await screen.findByTestId('reader-text-editor');
+        expect(ed.querySelector('.bim-rd-edit-hint')?.textContent).toBe('直接在正文里改');
+        expect(ed.querySelector('[data-edit-key="p0"]')!.getAttribute('data-page')).toBe('3');
+        fireEvent.focus(ed.querySelector('[data-edit-key="p1"]')!);
+        expect(box.api!.edit.active).toBe(true);
+    });
+
+    it('api.versions／setVersion：列出本条目版本，换版本同自带下拉框', async () => {
+        const { box, plugin } = capture();
+        await setup([plugin]);
+        await waitFor(() => expect(box.api).not.toBeNull());
+        expect(box.api!.versions.map((v) => v.key)).toEqual(['original']);
+        expect(box.api!.versions[0].primary).toBe(true);
+        expect(typeof box.api!.setVersion).toBe('function');
+    });
+
     it('打字：dirty 计数、data-edited 标记；read 只交回改过的段；改回原样不算', async () => {
         const { box, plugin } = capture();
         await setup([plugin]);
