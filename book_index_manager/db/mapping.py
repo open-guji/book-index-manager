@@ -14,7 +14,7 @@
 
 TYPES = {
     'text': 'text', 'int': 'int', 'bool': 'boolean', 'date': 'date', 'jsonb': 'jsonb',
-    'text[]': 'text[]', 'int2': 'int[]', 'char1': 'char(1)',
+    'text[]': 'text[]', 'int2': 'int[]', 'char1': 'char(1)', 'float': 'double precision',
 }
 
 ENUMS = {
@@ -255,7 +255,10 @@ ENTITY = Record(
                                            'note': C(col='qualifier_note'), 'target': C(col='qualifier_target')})}),
         'place': Side('place', {'concept_id': C(), 'place_level': C(), 'geo_kind': C(), 'generic': C('bool'),
                                 'polity_dynasty_id': C(), 'site_kind': C()},
-                      {'modern': Flat({'text': C(col='modern_text'), 'relation': C(col='modern_relation'),
+                      {'coords': Flat({'lat': C('float', col='coord_lat'), 'lon': C('float', col='coord_lon'),
+                                       'precision': C(col='coord_precision'), 'basis': C(col='coord_basis'),
+                                       'source': C(col='coord_source'), 'note': C(col='coord_note')}),
+                       'modern': Flat({'text': C(col='modern_text'), 'relation': C(col='modern_relation'),
                                        'adcode': C(col='modern_adcode'), 'note': C(col='modern_note')})}),
         'seal': Side('seal', {'seal_text': C(), 'seal_kind': C(), 'seal_style': C(), 'seal_form': C(),
                               'usage_scope': C()}),
@@ -270,7 +273,8 @@ ENTITY = Record(
                                       'start': C('int', 'start_year'), 'end': C('int', 'end_year'), 'basis': N},
                      mode='one'),
         'history': Kid('place_history', {'name': C(), 'level': C(), 'start': C('int', 'start_year'),
-                                         'end': C('int', 'end_year'), 'parent_id': C(), 'note': N},
+                                         'end': C('int', 'end_year'), 'parent_id': C(), 'note': N,
+                                         'coords': C('jsonb')},
                        sub={'dynasty_ids': Kid('place_history_dynasty', scalar=C(col='dynasty_id'), parent='hseq')}),
         'dynasty_ids': _rel('in_dynasty', 'dynasty_ids'),
         'dynasty_id': _rel('in_dynasty', 'dynasty_id', mode='one'),
@@ -293,6 +297,11 @@ ENTITY = Record(
                                          'date_text': C(), 'basis': N},
                        sub={'sources': Kid('person_office_source', {'title': C(), 'url': C(), 'details': C(),
                                                                     'source_bid': C()}, parent='oseq')}),
+        # 人物生卒葬居地（2026-12-06 A12）：一项一行，出处另表，同 offices
+        'places': Kid('person_place', {'role': C(), 'place_id': C(), 'text': C(), 'year': C('int'),
+                                       'date_text': C(), 'basis': N},
+                      sub={'sources': Kid('person_place_source', {'title': C(), 'url': C(), 'details': C(),
+                                                                  'source_bid': C()}, parent='pseq')}),
         'merged_into': ID_MAP,
         'description.sources': DESC_SOURCES,
     },
@@ -325,6 +334,8 @@ REFS = [
     ('person_office', 'office_id', ('entity',)),
     ('person_office', 'place_id', ('entity',)),
     ('person_office', 'institution_id', ('entity',)),
+    ('person_place', 'place_id', ('entity',)),
+    ('person_place_source', 'source_bid', ('work', 'book')),
     ('person_office_source', 'source_bid', ('work', 'book')),
     ('entity_relation', 'dst', ('entity',)),
     ('work_relation', 'dst', ('work', 'collection')),
@@ -358,6 +369,8 @@ INDEXES = [
     'CREATE INDEX ON person_office (office_id)',
     'CREATE INDEX ON person_office (place_id)',
     'CREATE INDEX ON person_office_source (source_bid)',
+    'CREATE INDEX ON person_place (place_id)',
+    'CREATE INDEX ON person_place_source (source_bid)',
     'CREATE INDEX ON id_map (live_id)',
 ]
 
