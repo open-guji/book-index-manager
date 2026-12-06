@@ -80,6 +80,10 @@ export const SearchFiltersPanel: React.FC<SearchFiltersPanelProps> = ({ filters,
                         <input type="checkbox" checked={filters.hasText} onChange={e => set({ hasText: e.target.checked })} />
                         {convert(t.hasText)}
                     </label>
+                    <label className="bim-sr-opt">
+                        <input type="checkbox" checked={filters.hasSiteText} onChange={e => set({ hasSiteText: e.target.checked })} />
+                        {convert(t.hasSiteText)}
+                    </label>
                 </section>
                 <section className="bim-sr-fg">
                     <h3 id={`${panelId}-loss`}>{convert(t.extant)}</h3>

@@ -165,6 +165,8 @@ export interface CoreMessages {
         clearAllFilters: string;
         hasImage: string;
         hasText: string;
+        /** 筛选「站内可阅读」（GUJI-359） */
+        hasSiteText: string;
         hasCollated: string;
         /** 「筛选」按钮（手机）与已选个数 */
         filterButton: string;
@@ -184,6 +186,10 @@ export interface CoreMessages {
         colResource: string;
         tagImage: string;
         tagText: string;
+        /** 站内有收 */
+        tagReadable: string;
+        /** 仅外链有文本 */
+        tagExtText: string;
         tagCollated: string;
         tagLost: string;
         pageInfo: string;

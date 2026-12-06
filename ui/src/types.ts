@@ -196,8 +196,12 @@ export interface IndexEntry {
      * 只是此前漏在 IndexEntry 类型里声明，导致 IndexBrowser 里读取它时 tsc 报错。
      */
     measure_info?: string;
-    /** 是否有文字资源 */
+    /** 是否有文字资源（索引里为并集：站内文本或外链文本或整理本任一有） */
     has_text?: boolean;
+    /** 站内可阅读（book-text 有收；搜索索引字段 has_site_text，GUJI-359） */
+    has_site_text?: boolean;
+    /** 有外链文本（资源里有 types 含 text 的链接；搜索索引字段 has_ext_text，GUJI-359） */
+    has_ext_text?: boolean;
     /** 是否有图片资源 */
     has_image?: boolean;
     /** 是否有整理本 */
@@ -662,6 +666,10 @@ export interface BookDetailData extends BaseDetailData {
     physical_description?: PhysicalDescription;
     /** 版本类型（受控词表：刻本／抄本／稿本／活字本／石印本／鉛印本／影印本／套印本／拓本／印刷本／油印本／曬印本／其他）；未考则无此字段 */
     edition_type?: string;
+    /** 载体类（2026-11-30）：非书册的实物载体，原石／原器／甲骨／簡牘／帛書／墨跡／磚瓦陶／其他；书册不写。拓片仍用 edition_type=拓本 */
+    carrier?: string;
+    /** 外部编号：著录号、馆藏号（zhsy_id、jicheng、mingtu、heji、npm、kyoto_takuhon、ihp_rub、nlc_rubbing） */
+    external_ids?: Record<string, string>;
     /** 馆藏（2026-09-28 S2）：一书多藏本各一项 */
     provenance?: ProvenanceEntry[];
     /** 底本／配补／参校（2026-09-28 S2c） */
@@ -1181,6 +1189,8 @@ export interface RecommendedEntry {
     role?: string;
     edition?: string;
     has_text?: boolean;
+    has_site_text?: boolean;
+    has_ext_text?: boolean;
     has_image?: boolean;
     has_collated?: boolean;
     subtype?: string;

@@ -21,7 +21,8 @@ ENUMS = {
     'edition_type': ('刻本', '抄本', '稿本', '活字本', '石印本', '油印本', '曬印本', '鉛印本', '影印本', '套印本', '拓本',
                      '印刷本', '其他'),
     'loss_status': ('lost', 'partially_extant', 'extant', 'undetermined'),
-    'work_subtype': ('book', 'article', 'poem', 'ci', 'qu', 'fu', 'chapter'),
+    'work_subtype': ('book', 'article', 'poem', 'ci', 'qu', 'fu', 'chapter', 'inscription', 'document'),
+    'book_carrier': ('原石', '原器', '甲骨', '簡牘', '帛書', '墨跡', '磚瓦陶', '其他'),
     'coll_subtype': ('work_collection', 'book_collection'),
     'entity_subtype': ('people', 'collective', 'dynasty', 'reign', 'office', 'place', 'seal', 'publisher'),
     'attested_status': ('extant', 'lost', 'partial', 'not_seen'),
@@ -167,7 +168,7 @@ WORK = Record(
 
 BOOK = Record(
     'Book', 'book', 'B', {'type': 'book'},
-    cols=dict(COMMON, work_id=C(), edition=C(), edition_type=C('edition_type'), carrier=C('carrier')),
+    cols=dict(COMMON, work_id=C(), edition=C(), edition_type=C('edition_type'), carrier=C('book_carrier')),
     flat={
         'publication_info': Flat({'place': C(col='pub_place'), 'publisher': C(col='pub_publisher'),
                                   'details': C(col='pub_details')}),
@@ -179,9 +180,10 @@ BOOK = Record(
                                       'dimensions': C(col='physical_dimensions'),
                                       'condition': C(col='physical_condition'), 'source': N}),
         'description': DESCRIPTION,
-        # 各馆藏系统的编号（拓片、简牘等外部目录）；book-index schema 2026-12 加
-        'external_ids': Flat({'zhsy_id': C(), 'jicheng': C(), 'mingtu': C(), 'heji': C(), 'npm': C(),
-                              'kyoto_takuhon': C(), 'ihp_rub': C(), 'nlc_rubbing': C()}),
+        'external_ids': Flat({'zhsy_id': C(), 'jicheng': C(col='ext_jicheng'), 'mingtu': C(col='ext_mingtu'),
+                              'heji': C(col='ext_heji'), 'npm': C(col='ext_npm'),
+                              'kyoto_takuhon': C(col='ext_kyoto_takuhon'), 'ihp_rub': C(col='ext_ihp_rub'),
+                              'nlc_rubbing': C(col='ext_nlc_rubbing')}),
     },
     notes=('ai_note',),
     kids=dict(common_kids(emendated=False), **{
@@ -302,6 +304,9 @@ RECORDS = {r.name: r for r in (WORK, BOOK, COLLECTION, ENTITY)}
 
 # 映射先于 schema 落地的字段（coverage 对它们报 WARN 属预期）。对应 schema PR 合并后从这里删掉。
 PENDING_SCHEMA = ('related_works[].volume_index（work_relation）', 'related_works[].order（work_relation）')   # 单篇诗文「收入」带卷次，用户 2026-11-15 定（方案 A）
+# 非书籍载体（用户 2026-11-30 定）：schema 在 book-index#3044，合后可从这里删
+PENDING_SCHEMA += ('Book.carrier',) + tuple('Book.external_ids.' + k for k in (
+    'jicheng', 'mingtu', 'heji', 'npm', 'kyoto_takuhon', 'ihp_rub', 'nlc_rubbing'))
 
 # 跨记录引用：(表, 列, 目标主表)。生成 NOT VALID 外键与悬空检查；目标可能是几类之一的（如 work_relation.dst
 # 可指 Collection、related_record.dst 可指 Book 或 Collection）只出悬空检查、不加外键。

@@ -67,10 +67,11 @@ export function ReadPicks({ picks, links }: { picks: ReadPick[]; links?: Partial
         <ul className="bim-rh-picks">
             {picks.map((p) => {
                 const by = authorsLine(p);
-                const badge = [p.type_label, p.edition].filter(Boolean).join(' · ');
+                const badge = [p.own && p.type_label === '自建整理' ? undefined : p.type_label, p.edition].filter(Boolean).join(' · ');
                 return (
                     <li key={p.id}>
-                        <a className="bim-rh-pk" href={l.read(p.id)}>
+                        <a className="bim-rh-pk" href={l.read(p.id)} data-own={p.own ? '' : undefined}>
+                            {p.own && <span className="bim-rh-own">{t('readHome.ownBadge')}</span>}
                             <span className="bim-rh-slip" aria-hidden="true"><Vertical text={convert(p.slip || p.title)} /></span>
                             <span className="bim-rh-pk-body">
                                 {badge && <span className="bim-rh-badge">{convert(badge)}</span>}
@@ -426,7 +427,7 @@ export function ReadHomeView({ sections, links, head, piecesMoreHref, className 
             )}
             <div className="bim-rh-main">
                 {has.picks && (
-                    <ReadSection id={ids.picks} title={navText('picks')} sub={t('readHome.picksSub')}>
+                    <ReadSection id={ids.picks} title={navText('picks')}>
                         <ReadPicks picks={s.picks} links={links} />
                     </ReadSection>
                 )}

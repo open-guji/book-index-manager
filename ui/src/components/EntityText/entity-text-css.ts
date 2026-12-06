@@ -38,6 +38,7 @@ a.bim-et:focus-visible { outline: 2px solid ${bim('accent')}; outline-offset: 2p
 .bim-et-card[data-align="end"] { left: auto; right: 0; }
 .bim-et-card-k { display: block; font-size: 11px; letter-spacing: 0.1em; color: ${bim('label-fg')}; }
 .bim-et-card-t { display: block; font-family: ${bim('font-serif')}; font-size: 15px; color: ${bim('ink')}; }
+.bim-et-card-y { display: block; font-family: ${bim('font-serif')}; font-size: 15px; color: ${bim('ink')}; font-weight: 600; }
 .bim-et-card-m { display: block; color: ${bim('meta-fg')}; }
 .bim-et-card-d {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;

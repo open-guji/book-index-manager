@@ -19,7 +19,7 @@ from titleparse import (COLL_BASE, COLL_EXT, PREF, LOCAL_PART, SUPPLEMENT, suppl
 
 CONFIRMED, DOUBT, NONE = '确定', '存疑', '无'
 EURO = ('bnf', 'bsb', 'sbb', 'loc', 'cudl', 'onb')
-JPC1 = ('utokyo', 'ioc', 'shoryobu', 'keio', 'arc', 'nagoya', 'kyoto')     # A9：C1 日本诸馆第二批（kyoto＝京大贵重，A9续）
+JPC1 = ('utokyo', 'ioc', 'shoryobu', 'keio', 'arc', 'nagoya', 'kyoto', 'kansai', 'kyu', 'hku', 'harvard')     # A9：C1 日本诸馆第二批（kyoto＝京大贵重，A9续）
 
 CODES_SUFFICIENT = ('T_EXACT', 'A_EQ', 'W_UNIQUE', 'ERA_OK')
 CODES_DOUBT = ('T_FUZZY', 'T_AUTHOR_NEAR', 'A_MISSING', 'A_DIFF', 'A_ALIAS_ONLY', 'ERA_CONFLICT', 'ERA_VERSION_EARLIER',
@@ -67,6 +67,9 @@ class Policy:
     juan_gap_ratio: float = 0.5
     profiles: dict = field(default_factory=lambda: {
         'nlc': Profile(jp=False, style='raw', coll=COLL_BASE, version_era=True, gazetteer=True, multi_mode='rest'),
+        'bodleian': Profile(jp=False, style='raw', coll=COLL_BASE, version_era=True, gazetteer=True, multi_mode='rest'),   # L5 牛津，著录体例同国图
+        # 汉籍合璧站转存三馆（2026-12-04）：著录体例同国图
+        **{s: Profile(jp=False, style='raw', coll=COLL_BASE, version_era=True, gazetteer=True, multi_mode='rest') for s in ('sdlib', 'hunan', 'berkeley', 'gujinlc', 'gslib', 'shuge')},
         'ncltw': Profile(jp=False, style='raw', coll=COLL_BASE, version_era=True, gazetteer=True, multi_mode='rest'),   # C3 台湾国图，著录体例同国图
         'korcis': Profile(jp=False, style='raw', coll=COLL_BASE, multi_mode='rest'),   # C3 韩国 KORCIS：适配器已改成国图体例；年号多为朝鲜纪年，不用版本串判朝代
         'kokusho': Profile(jp=True, style='parsed', coll=COLL_EXT, alias=True, alt_titles=True, shi_strip=True, multi_mode='segs'),

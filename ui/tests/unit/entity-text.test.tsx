@@ -376,6 +376,22 @@ describe('<EntityText> 悬浮卡（overview#512）', () => {
         }
     });
 
+    it('年号＋数字年：未收录的年号卡也算出公元年（乾隆十二年 → 公元 1747 年）', async () => {
+        vi.useFakeTimers();
+        try {
+            const text = '乾隆十二年春';
+            const ents = [{ key: 'e1', kind: 'reign' as const, start: 0, end: 5, text: '乾隆十二年' }];
+            const { container } = render(<EntityText text={text} entities={ents} hoverDelayMs={0} />);
+            fireEvent.mouseEnter(wrapOf(container.querySelector('.bim-et-reign')!));
+            await act(async () => { vi.advanceTimersByTime(0); });
+            const card = screen.getByRole('tooltip');
+            expect(card.textContent).toContain('年號');
+            expect(card.textContent).toContain('公元 1747 年（丁卯）');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('详情链接只在条目存在时出现：加载中、查无条目都不放（place/office 无站上条目页，GUJI-522 P9）', async () => {
         const user = userEvent.setup();
         let release!: (v: Record<string, unknown> | null) => void;

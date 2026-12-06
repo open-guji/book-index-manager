@@ -249,6 +249,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
         }));
         if (filters.hasImage) out.push({ name: v.hasImage, remove: () => onFiltersChange({ ...filters, hasImage: false }) });
         if (filters.hasText) out.push({ name: v.hasText, remove: () => onFiltersChange({ ...filters, hasText: false }) });
+        if (filters.hasSiteText) out.push({ name: v.hasSiteText, remove: () => onFiltersChange({ ...filters, hasSiteText: false }) });
         if (filters.hasCollated) out.push({ name: v.hasCollated, remove: () => onFiltersChange({ ...filters, hasCollated: false }) });
         if (filters.loss) out.push({ name: `${v.extant}：${t.searchPage.loss[filters.loss]}`, remove: () => onFiltersChange({ ...filters, loss: '' }) });
         return out;

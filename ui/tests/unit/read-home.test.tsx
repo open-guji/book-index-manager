@@ -111,6 +111,16 @@ describe('各分区', () => {
         expect(within(link).getByRole('heading', { level: 3 })).toHaveTextContent('脂硯齋重評石頭記');
     });
 
+    it('推荐：本站整理的书盖「本站整理」印，不再重复「自建整理」标签；推荐区没有副标题', () => {
+        const own = { id: 'o1', title: '脈經', edition: '明翻刻本', own: true as const, type_label: '自建整理' };
+        const { container } = render(<ReadPicks picks={[own]} />);
+        const link = screen.getByRole('link', { name: /脈經|脉经/ });
+        expect(within(link).getByText('本站整理')).toBeInTheDocument();
+        expect(link.hasAttribute('data-own')).toBe(true);
+        expect(container.textContent).not.toContain('自建整理');
+        expect(screen.queryByText(/編輯挑選|编辑挑选/)).toBeNull();
+    });
+
     it('史志书架：按所志朝代分栏，正史原志实色，无障碍名称带撰者与本数', () => {
         const shelf = S.topics.find((t) => t.shelf)!;
         const { container } = render(<ReadShelf topic={shelf} />);
