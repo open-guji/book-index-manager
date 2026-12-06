@@ -9,6 +9,7 @@ import workindex
 from normalize import norm_title, norm_author
 from titleparse import split_title
 
+ALLOW = bool(os.environ.get('HV_ALLOW_FOREIGN_MISSION'))  # 12-06 用户定：日朝越刊本、传教士出版物放开收录
 CJK = re.compile(r'[㐀-鿿]')
 wi = workindex.build_from_root(BI, jp=False, with_entities=True)
 print('works', len(wi.works), file=sys.stderr)
@@ -135,7 +136,7 @@ for g, rs in units.items():
         cat = 'SKIP-丛书合集'
     if cat == 'BUILD' and ('NOT_HANZI' in codes or 'T_EMPTY' in codes):
         cat = 'SKIP-题名不可用'
-    if cat == 'BUILD' and (MISSION2.search(t0) or JPNAME.match(raw_auth)):
+    if cat == 'BUILD' and not ALLOW and (MISSION2.search(t0) or JPNAME.match(raw_auth)):
         cat = 'SKIP-传教士出版物'
     if cat == 'BUILD' and SERIAL.search(t0):
         cat = 'SKIP-期刊科举录'
@@ -147,9 +148,9 @@ for g, rs in units.items():
         cat = 'SKIP-文书档案'
     if cat == 'BUILD' and STONE.search(t0):
         cat = 'SKIP-碑帖拓本'
-    if cat == 'BUILD' and FOREIGN_PLACE.match(ver):
+    if cat == 'BUILD' and not ALLOW and FOREIGN_PLACE.match(ver):
         cat = 'SKIP-日朝越刊本'
-    if cat == 'BUILD' and (MISSION.search(t0) or (MISSION_PLACE.search(ver) and (year or 0) < 1895 and not re.search('縣志|族譜', t0))):
+    if cat == 'BUILD' and not ALLOW and (MISSION.search(t0) or (MISSION_PLACE.search(ver) and (year or 0) < 1895 and not re.search('縣志|族譜', t0))):
         cat = 'SKIP-传教士出版物'
     t, js, _ = split_title(t0)
     t = re.sub(r'\s*[,，;；:：/].*$', '', t).strip()
