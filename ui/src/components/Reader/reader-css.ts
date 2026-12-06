@@ -87,18 +87,43 @@ export const READER_CSS = `
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* ── 工具条：文字 + 图标，不画按钮外框 ── */
+/* ── 书名行（随页面滚走）＋工具条（吸顶，按用途分三组）── */
+.bim-rd-head {
+  display: flex; align-items: center; gap: 14px; min-width: 0;
+  padding: 14px 20px 2px;
+}
 .bim-rd-bar {
   position: sticky; top: ${TOP}; z-index: 30;
   height: var(--bimrd-bar-h);
-  display: flex; align-items: center; gap: 16px;
+  display: flex; align-items: center; gap: 0;
   padding: 0 20px;
   background: color-mix(in srgb, ${bim('page-bg')} 94%, transparent);
   backdrop-filter: blur(8px);
+  border-bottom: 1px solid ${bim('rule')};
 }
-.bim-rd-ttl { min-width: 0; display: flex; align-items: baseline; gap: 10px; overflow: hidden; white-space: nowrap; }
-.bim-rd-ttl b { font-size: 15px; font-weight: 700; letter-spacing: 0.06em; color: ${bim('ink')}; overflow: hidden; text-overflow: ellipsis; }
+.bim-rd-grp { display: flex; align-items: center; gap: 14px; flex: none; font-size: 13px; color: ${bim('quiet-fg')}; }
+.bim-rd-grp + .bim-rd-grp, .bim-rd-grp + .bim-rd-tools, .bim-rd-tools + .bim-rd-grp { margin-left: 22px; padding-left: 22px; border-left: 1px solid ${bim('rule')}; }
+.bim-rd-grp-nav { min-width: 0; flex: 0 1 auto; }
+.bim-rd-grp-src { gap: 10px; }
+.bim-rd-grp-primary { padding-left: 18px !important; }
+.bim-rd-nav .bim-rd-cur {
+  max-width: 22em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: ${bim('ink')}; font-size: 13.5px; padding: 0 4px;
+}
+/* 主按钮（宿主给 .bim-rd-primary，如「编辑正文」）：工具条上唯一有底色的按钮 */
+.bim-rd-primary {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid ${bim('accent')};
+  background: ${bim('accent')}; color: ${bim('page-bg')}; font: inherit; font-size: 13.5px; font-weight: 600; letter-spacing: 0.04em; cursor: pointer;
+}
+.bim-rd-primary:hover:not(:disabled) { background: ${bim('accent-deep')}; border-color: ${bim('accent-deep')}; }
+.bim-rd-primary:disabled { opacity: 0.45; cursor: default; }
+.bim-rd-primary[aria-pressed="true"] { background: transparent; color: ${bim('accent')}; }
+.bim-rd-primary svg { flex: none; }
+.bim-rd-ttl { min-width: 0; display: flex; align-items: baseline; gap: 12px; overflow: hidden; white-space: nowrap; }
+.bim-rd-ttl b { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; color: ${bim('ink')}; overflow: hidden; text-overflow: ellipsis; }
 .bim-rd-ttl span { font-size: 13px; color: ${bim('meta-fg')}; overflow: hidden; text-overflow: ellipsis; }
+.bim-rd-ttl .bim-rd-ttl-plug { overflow: visible; flex: none; }
 .bim-rd-ttl b a { color: inherit; text-decoration: none; }
 .bim-rd-ttl b a:hover { color: ${bim('accent')}; text-decoration: underline; text-underline-offset: 4px; }
 .bim-rd-ttl .bim-rd-dot { flex: none; }
@@ -117,7 +142,7 @@ export const READER_CSS = `
   background: ${bim('flag-bg')}; color: ${bim('accent')} !important; text-decoration: none !important; vertical-align: 2px; white-space: nowrap;
 }
 .bim-rd-wl:hover { background: ${bim('accent')}; color: ${bim('page-bg')} !important; }
-.bim-rd-tools { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 13px; color: ${bim('quiet-fg')}; flex: none; }
+.bim-rd-tools { margin-left: auto !important; display: flex; align-items: center; gap: 14px; font-size: 13px; color: ${bim('quiet-fg')}; flex: none; }
 .bim-rd-tools .bim-rd-sep { width: 1px; height: 14px; background: ${bim('rule')}; }
 .bim-rd-nav { display: inline-flex; align-items: center; gap: 4px; }
 .bim-rd-t {
@@ -379,6 +404,8 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
   /* 底栏上已有的，工具条上不再重复（目录、字号） */
   .bim-rd[data-bb] .bim-rd-bb-dup { display: none !important; }
   .bim-rd[data-bb] .bim-rd-tools .bim-rd-sep { display: none; }
+  .bim-rd[data-bb] .bim-rd-grp-nav:not(:has(> :not(.bim-rd-bb-dup):not(.bim-rd-hide-narrow))) { display: none; }
+  .bim-rd[data-bb] .bim-rd-grp-src { margin-left: 0; padding-left: 0; border-left: 0; }
 }
 @media (min-width: 860px) { .bim-rd-bb, .bim-rd-sheet, .bim-rd-sheet-scrim { display: none; } }
 
@@ -420,8 +447,8 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
 /* ── 点击区 ≥44×44（INT Q4）：伪元素向外扩，按钮外观与排布不变；
       A− A+ 挨着，两边各扩约 10px 会叠在一起，所以二者之间多留 12px ── */
 @media ${READER_COARSE_QUERY} {
-  .bim-rd-tools .bim-rd-t, .bim-rd-toc-head .bim-rd-t { position: relative; }
-  .bim-rd-tools .bim-rd-t::after, .bim-rd-toc-head .bim-rd-t::after {
+  .bim-rd-tools .bim-rd-t, .bim-rd-bar .bim-rd-t, .bim-rd-toc-head .bim-rd-t { position: relative; }
+  .bim-rd-tools .bim-rd-t::after, .bim-rd-bar .bim-rd-t::after, .bim-rd-toc-head .bim-rd-t::after {
     content: ""; position: absolute; left: 50%; top: 50%;
     width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
   }
@@ -448,7 +475,14 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
 
 /* ── 窄屏：书影收起，只留正文 ── */
 @media ${READER_NARROW_QUERY} {
+  .bim-rd-head { padding: 10px 12px 0; gap: 10px; }
   .bim-rd-bar { padding: 0 12px; gap: 10px; }
+  .bim-rd-grp + .bim-rd-grp, .bim-rd-grp + .bim-rd-tools, .bim-rd-tools + .bim-rd-grp { margin-left: 0; padding-left: 0; border-left: 0; }
+  .bim-rd-grp-primary { padding-left: 0 !important; }
+  .bim-rd-primary { height: 34px; padding: 0 12px; }
+  /* 窄屏有「文本」组或主按钮时，原繁简快捷开关让位（设置抽屉里照样有） */
+  .bim-rd-bar:has(.bim-rd-grp-primary, .bim-rd-grp-src) .bim-rd-script-sw { display: none; }
+  .bim-rd-grp-primary { margin-left: auto; }
   .bim-rd-ttl span, .bim-rd-hide-narrow { display: none !important; }
   /* 工具条放不下时（版本、自然段、标出作品链接都在）在条内左右滑，不撑宽页面 */
   .bim-rd-tools { gap: 10px; flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -568,6 +602,14 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
 .bim-rd-edit-p:hover { box-shadow: 0 0 0 1px ${bim('rule')}; }
 .bim-rd-edit-p:focus { box-shadow: 0 0 0 1px ${bim('accent')}; }
 .bim-rd-edit-p[data-edited] { background: ${bim('mark-bg')}; }
+.bim-rd-prose .bim-rd-edit-hint {
+  margin: 0 0 1.2em; padding: 8px 12px; border-left: 3px solid ${bim('accent')}; border-radius: 0 4px 4px 0;
+  background: ${bim('flag-bg')}; color: ${bim('ink')}; font: 13px/1.7 ${bim('font-ui')}; letter-spacing: 0;
+  writing-mode: horizontal-tb; text-indent: 0;
+}
+/* 编辑中：正文列加一道细框，一眼看出这块能改 */
+.bim-rd-editing { position: relative; }
+.bim-rd-editing .guji-text-reflow-view { box-shadow: 0 0 0 1px ${bim('rule')}; border-radius: 4px; padding: 4px 10px; }
 .guji-text-scroll-v {
   writing-mode: vertical-rl;
   text-orientation: upright;

@@ -10,11 +10,13 @@ import { READER_WIDE_QUERY } from './reader-css';
 import { applyTextHighlights, textCellsOf, textIndex, TEXT_TOKEN } from './textHighlights';
 import {
     mergeDecorations, safely,
-    type CellDecoration, type CellHit, type ReaderApi, type ReaderCellInfo, type ReaderChapterCtx, type ReaderEditApi, type ReaderPlugin, type ReaderSelection, type SelectionAction,
+    type CellDecoration, type CellHit, type ReaderApi, type ReaderCellInfo, type ReaderChapterCtx, type ReaderEditApi, type ReaderPlugin, type ReaderSelection, type SelectionAction, type ReaderToolbarSlot,
 } from './plugins';
 
 const NO_CELLS: ReadonlyArray<ReaderCellInfo> = [];
 const NO_STATE: ReadonlyMap<string, unknown> = new Map();
+const NO_VERSIONS: ReaderApi['versions'] = [];
+const noop = () => {};
 const NO_EDIT: ReaderEditApi = { active: false, dirty: 0, start() {}, stop() {}, read: () => new Map() };
 const SELECTION_TEXT_MAX = 500;
 /** 滚到文字位置时，目标上方留的空（让开吸顶的工具条） */
@@ -86,11 +88,14 @@ export interface ReaderPluginRuntimeIn {
     scrollToAnchor: (anchor: string) => void;
     /** 原地编辑（`useReaderEdit` 的 api）；不传＝不支持，`start` 不做事 */
     edit?: ReaderEditApi;
+    /** 本条目可读的各版本与换版本（宿主自己画「文本」选择用）；不传为空、换版本不做事 */
+    versions?: ReaderApi['versions'];
+    setVersion?: (key: string) => void;
 }
 
 export interface ReaderPluginRuntime {
     settings: ReaderShellPluginSetting[];
-    toolbar: { subtitle?: React.ReactNode; actions?: React.ReactNode };
+    toolbar: Partial<Record<ReaderToolbarSlot, React.ReactNode>>;
     overlay: React.ReactNode;
     decorations: ReadonlyMap<string, CellDecoration> | undefined;
     onCellClick: (anchor: string) => void;
@@ -104,6 +109,8 @@ const EMPTY: ReaderPluginRuntime = {
 export function useReaderPlugins(inp: ReaderPluginRuntimeIn): ReaderPluginRuntime {
     const { plugins, ctx, prefs, setPrefs, t, convert, pages, textRootRef, shellTextRef, selectedCharIds, scrollToAnchor } = inp;
     const edit = inp.edit ?? NO_EDIT;
+    const versions = inp.versions ?? NO_VERSIONS;
+    const setVersion = inp.setVersion ?? noop;
 
     // ── onChapter：换章（含首章）取一次，结果按插件 id 存；晚到的上一章结果丢掉 ──
     const ctxKey = ctx ? `${ctx.entryId}\n${ctx.versionKey}\n${ctx.chapterKey}` : null;
@@ -216,10 +223,12 @@ export function useReaderPlugins(inp: ReaderPluginRuntimeIn): ReaderPluginRuntim
             t,
             convert,
             edit,
+            versions,
+            setVersion,
         };
         // tick 不在 api 的字段里，但 refresh 后要让依赖 api 的修饰、设置块重算
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ctx, stateMap, cells, textCells, scrollTo, rectOf, locate, refresh, prefs, setPrefs, t, convert, edit, tick]);
+    }, [ctx, stateMap, cells, textCells, scrollTo, rectOf, locate, refresh, prefs, setPrefs, t, convert, edit, versions, setVersion, tick]);
 
     // ── 修饰 ──
     const decorations = useMemo(() => {
@@ -312,7 +321,7 @@ export function useReaderPlugins(inp: ReaderPluginRuntimeIn): ReaderPluginRuntim
 
     const toolbar = useMemo(() => {
         if (!api) return {};
-        const pick = (slot: 'subtitle' | 'actions') => {
+        const pick = (slot: ReaderToolbarSlot) => {
             const items = plugins
                 .filter(p => p.toolbar?.slot === slot)
                 .map((p, i) => ({ p, i, order: p.toolbar!.order ?? 100 }))
@@ -320,7 +329,7 @@ export function useReaderPlugins(inp: ReaderPluginRuntimeIn): ReaderPluginRuntim
                 .map(({ p }) => <React.Fragment key={p.id}>{safely(p, 'toolbar.render', () => p.toolbar!.render(api), null)}</React.Fragment>);
             return items.length > 0 ? <>{items}</> : undefined;
         };
-        return { subtitle: pick('subtitle'), actions: pick('actions') };
+        return { subtitle: pick('subtitle'), source: pick('source'), actions: pick('actions'), primary: pick('primary') };
     }, [plugins, api]);
 
     const overlay = useMemo<React.ReactNode>(() => {
