@@ -14,7 +14,7 @@
 
 TYPES = {
     'text': 'text', 'int': 'int', 'bool': 'boolean', 'date': 'date', 'jsonb': 'jsonb',
-    'text[]': 'text[]', 'int2': 'int[]', 'char1': 'char(1)',
+    'text[]': 'text[]', 'int2': 'int[]', 'char1': 'char(1)', 'float': 'double precision',
 }
 
 ENUMS = {
@@ -152,7 +152,7 @@ DESCRIPTION = Flat({'text': C(col='description_text')})
 
 WORK = Record(
     'Work', 'work', 'W', {'type': 'work'},
-    cols=dict(COMMON, subtype=C('work_subtype'), original_title=C(), incipit=C(), dynasty=C(), period=C(), period_upper=C(), region=C(),
+    cols=dict(COMMON, subtype=C('work_subtype'), original_title=C(), incipit=C(), dynasty=C(), period=C(), period_upper=C(), region=C(), subject_place_ids=C('text[]'),
               loss_status=C('loss_status'), authenticity=C(), additional_works=C('jsonb')),
     flat={'description': DESCRIPTION},
     notes=('title_basis', 'dynasty_basis', 'period_basis', 'period_upper_basis', 'loss_status_evidence',
@@ -169,8 +169,8 @@ BOOK = Record(
     'Book', 'book', 'B', {'type': 'book'},
     cols=dict(COMMON, work_id=C(), edition=C(), edition_type=C('edition_type'), carrier=C('book_carrier')),
     flat={
-        'publication_info': Flat({'place': C(col='pub_place'), 'publisher': C(col='pub_publisher'),
-                                  'details': C(col='pub_details')}),
+        'publication_info': Flat({'place': C(col='pub_place'), 'place_id': C(col='pub_place_id'),
+                                  'publisher': C(col='pub_publisher'), 'details': C(col='pub_details')}),
         'dating': Flat({'certainty': C(col='dating_certainty'), 'source': C(col='dating_source'), 'basis': N,
                         'era': C(col='dating_era'), 'reign': C(col='dating_reign'), 'year': C('int', 'dating_year'),
                         'year_range': C('int2', 'dating_year_range'),
@@ -255,7 +255,10 @@ ENTITY = Record(
                                            'note': C(col='qualifier_note'), 'target': C(col='qualifier_target')})}),
         'place': Side('place', {'concept_id': C(), 'place_level': C(), 'geo_kind': C(), 'generic': C('bool'),
                                 'polity_dynasty_id': C(), 'site_kind': C()},
-                      {'modern': Flat({'text': C(col='modern_text'), 'relation': C(col='modern_relation'),
+                      {'coords': Flat({'lat': C('float', col='coord_lat'), 'lon': C('float', col='coord_lon'),
+                                       'precision': C(col='coord_precision'), 'basis': C(col='coord_basis'),
+                                       'source': C(col='coord_source'), 'note': C(col='coord_note')}),
+                       'modern': Flat({'text': C(col='modern_text'), 'relation': C(col='modern_relation'),
                                        'adcode': C(col='modern_adcode'), 'note': C(col='modern_note')})}),
         'seal': Side('seal', {'seal_text': C(), 'seal_kind': C(), 'seal_style': C(), 'seal_form': C(),
                               'usage_scope': C()}),
@@ -270,7 +273,8 @@ ENTITY = Record(
                                       'start': C('int', 'start_year'), 'end': C('int', 'end_year'), 'basis': N},
                      mode='one'),
         'history': Kid('place_history', {'name': C(), 'level': C(), 'start': C('int', 'start_year'),
-                                         'end': C('int', 'end_year'), 'parent_id': C(), 'note': N},
+                                         'end': C('int', 'end_year'), 'parent_id': C(), 'note': N,
+                                         'coords': C('jsonb')},
                        sub={'dynasty_ids': Kid('place_history_dynasty', scalar=C(col='dynasty_id'), parent='hseq')}),
         'dynasty_ids': _rel('in_dynasty', 'dynasty_ids'),
         'dynasty_id': _rel('in_dynasty', 'dynasty_id', mode='one'),
@@ -293,6 +297,11 @@ ENTITY = Record(
                                          'date_text': C(), 'basis': N},
                        sub={'sources': Kid('person_office_source', {'title': C(), 'url': C(), 'details': C(),
                                                                     'source_bid': C()}, parent='oseq')}),
+        # 人物生卒葬居地（2026-12-06 A12）：一项一行，出处另表，同 offices
+        'places': Kid('person_place', {'role': C(), 'place_id': C(), 'text': C(), 'year': C('int'),
+                                       'date_text': C(), 'basis': N},
+                      sub={'sources': Kid('person_place_source', {'title': C(), 'url': C(), 'details': C(),
+                                                                  'source_bid': C()}, parent='pseq')}),
         'merged_into': ID_MAP,
         'description.sources': DESC_SOURCES,
     },
@@ -307,6 +316,9 @@ PENDING_SCHEMA = ('related_works[].volume_index（work_relation）', 'related_wo
 PENDING_SCHEMA += ('Book.carrier',) + tuple('Book.external_ids.' + k for k in (
     'jicheng', 'mingtu', 'heji', 'npm', 'kyoto_takuhon', 'ihp_rub', 'nlc_rubbing'))
 
+# 地名（book-index#3380、A12 的 #3377／#3378 合后可删）
+PENDING_SCHEMA += ('Work.subject_place_ids', 'Book.publication_info.place_id', 'Entity.places', 'Entity.coords', 'history[].coords（place_history）')
+
 # 跨记录引用：(表, 列, 目标主表)。生成 NOT VALID 外键与悬空检查；目标可能是几类之一的（如 work_relation.dst
 # 可指 Collection、related_record.dst 可指 Book 或 Collection）只出悬空检查、不加外键。
 REFS = [
@@ -316,6 +328,7 @@ REFS = [
     ('member_of', 'collection_id', ('collection',)),
     ('index_entry', 'source_bid', ('work',)),
     ('book_seal_mark', 'seal_id', ('entity',)),
+    ('book', 'pub_place_id', ('entity',)),
     ('book_base_edition', 'book_id', ('book',)),
     ('person', 'native_place_entity_id', ('entity',)),
     ('office', 'base_office_id', ('entity',)),
@@ -324,6 +337,8 @@ REFS = [
     ('person_office', 'office_id', ('entity',)),
     ('person_office', 'place_id', ('entity',)),
     ('person_office', 'institution_id', ('entity',)),
+    ('person_place', 'place_id', ('entity',)),
+    ('person_place_source', 'source_bid', ('work', 'book')),
     ('person_office_source', 'source_bid', ('work', 'book')),
     ('entity_relation', 'dst', ('entity',)),
     ('work_relation', 'dst', ('work', 'collection')),
@@ -357,6 +372,8 @@ INDEXES = [
     'CREATE INDEX ON person_office (office_id)',
     'CREATE INDEX ON person_office (place_id)',
     'CREATE INDEX ON person_office_source (source_bid)',
+    'CREATE INDEX ON person_place (place_id)',
+    'CREATE INDEX ON person_place_source (source_bid)',
     'CREATE INDEX ON id_map (live_id)',
 ]
 
