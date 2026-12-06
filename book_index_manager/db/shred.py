@@ -25,6 +25,8 @@ def fits(v, type):
         return isinstance(v, int) and not isinstance(v, bool) and -2 ** 31 <= v < 2 ** 31
     if type == 'bool':
         return isinstance(v, bool)
+    if type == 'float':
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
     if type == 'date':
         if not (isinstance(v, str) and len(v) == 10):
             return False
