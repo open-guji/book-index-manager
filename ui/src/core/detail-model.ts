@@ -1760,8 +1760,32 @@ export function formatVolumeRange(volumes: number[], unitVolume = '冊'): string
 // 单篇诗文（2026-11-15 方案 A：collected_in 带卷次／次序，总集侧 build 出 `_contents`）
 // ══════════════════════════════════════════════════════════════
 
-/** 单篇诗文的 subtype：诗、词、曲、赋、文。人物页把这几类从「著作」里分出去 */
-export const PIECE_SUBTYPES = ['poem', 'ci', 'qu', 'fu', 'article'] as const;
+/**
+ * 单篇的 subtype：诗、词、曲、赋、文，及铭刻（金文、卜辞、题记、匾额等不成篇章的铭文）、
+ * 文书（行政、契约、簿籍；2026-11-30 加）。人物页把这几类从「著作」里分出去
+ */
+export const PIECE_SUBTYPES = ['poem', 'ci', 'qu', 'fu', 'article', 'inscription', 'document'] as const;
+
+/** Book.external_ids 各键的显示名（著录号、馆藏号）；未列的键原样显示 */
+export const EXTERNAL_ID_LABELS: Record<string, string> = {
+    zhsy_id: '中華再造善本',
+    jicheng: '殷周金文集成',
+    mingtu: '銘圖',
+    heji: '甲骨文合集',
+    npm: '臺北故宮',
+    kyoto_takuhon: '京大人文研拓本',
+    ihp_rub: '史語所拓片',
+    nlc_rubbing: '國圖碑帖',
+};
+
+/** 「殷周金文集成 02841；臺北故宮 中銅000498」；无则空串 */
+export function formatExternalIds(ids: Record<string, string> | null | undefined): string {
+    if (!ids) return '';
+    return Object.entries(ids)
+        .filter(([, v]) => typeof v === 'string' && v)
+        .map(([k, v]) => `${EXTERNAL_ID_LABELS[k] ?? k} ${v}`)
+        .join('；');
+}
 
 export function isPieceSubtype(st: string | null | undefined): boolean {
     return !!st && (PIECE_SUBTYPES as readonly string[]).includes(st);

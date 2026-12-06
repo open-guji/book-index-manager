@@ -247,6 +247,14 @@
     --bim-fr-tag-bd: 1px solid transparent;
     /* 标签底 */
     --bim-fr-tag-bg: var(--bim-tint-bg);
+    /* 「本站整理」朱砂方印的边框（不随主题变） */
+    --bim-fr-seal-bd: 1.5px solid #b3392b;
+    /* 「本站整理」方印的字色（朱砂，不随主题变） */
+    --bim-seal-fg: #b3392b;
+    /* 「本站整理」方印的底 */
+    --bim-seal-bg: rgba(179, 57, 43, 0.06);
+    /* 「本站整理」方印的外圈 */
+    --bim-seal-halo: rgba(179, 57, 43, 0.35);
     /* 表格格线。疏朗不画（靠斑马纹）；界栏全格线 */
     --bim-fr-tbl-cell-bd: 0 solid transparent;
     /* 表格斑马纹（只在疏朗下有） */

@@ -14,6 +14,16 @@ SITES = {
     # C3 台湾国图（2026-10-26）：url＝按書號的 GET 检索（详情页带会话令牌）；记录号＝書號
     'ncltw': dict(id='ncl-tw', name='古籍與特藏文獻資源（臺灣國家圖書館）', short_name='臺灣國圖', prefix='ncltw-',
                   label='{holder}藏本：{edition}', default_holder='臺灣國家圖書館'),
+    # L5 牛津 Bodleian（2026-11-12）：url＝Digital Bodleian 对象页；记录号＝站方 UUID
+    'bodleian': dict(id='bodleian', name='牛津大學博德利圖書館 Digital Bodleian', short_name='牛津', prefix='bodleian-', label='牛津博德利圖書館藏本：{edition}'),
+    # 汉籍合璧站转存三馆（2026-12-04）：记录号＝站方详情／记录 ID；url＝站方详情页
+    'sdlib': dict(id='sdlib', name='山東省古籍數字資源平台', short_name='山東古籍', prefix='sdlib-', label='{holder}藏本：{edition}', default_holder='山東省圖書館等'),
+    'gslib': dict(id='gslib', name='甘肅省圖書館古籍普查著錄', short_name='甘肅古籍', prefix='gslib-', label='{holder}藏本：{edition}', default_holder='甘肅省圖書館'),
+    'hunan': dict(id='hnlib', name='湖南圖書館古籍庫', short_name='湖南古籍', prefix='hnlib-', label='{holder}藏本：{edition}', default_holder='湖南圖書館'),
+    'berkeley': dict(id='berkeley', name='加州大學柏克萊分校東亞圖書館 中文善本', short_name='柏克萊', prefix='berkeley-', label='加州大學柏克萊分校藏本：{edition}'),
+    # 书格（2026-12-04）：第三方整理的古籍影像分享站，资源页＝/view/<slug>/；记录号＝slug；holder＝页面「收藏来源」
+    'shuge': dict(id='shuge', name='書格', short_name='書格', prefix='shuge-', label='{holder}藏本：{edition}', default_holder=''),
+    'gujinlc': dict(id='nlc-guji', name='中華古籍智慧化服務平台（國家圖書館 guji.nlc.cn）', short_name='國圖新站', prefix='gujinlc-', label='{holder}藏本：{edition}', default_holder='國家圖書館'),
     # C3 韩国 KORCIS（2026-10-26）：影像在韩国国立中央图书馆数字馆藏；url＝按国中自馆控制号（KOL…）的 GET 检索；记录号＝KORCIS rec_key
     'korcis': dict(id='nlk', name='韓國古文獻綜合目錄 KORCIS（韓國國立中央圖書館）', short_name='韓國國中', prefix='korcis-',
                    label='韓國國立中央圖書館數字化藏本：{edition}'),
@@ -41,11 +51,15 @@ SITES.update({
     'arc': dict(id='arc-ritsumei', name='立命館大学アート・リサーチセンター 古典籍ポータル', short_name='立命館ARC', prefix='arc-', label='立命館ARC·{holder}藏本{edition}'),
     'nagoya': dict(id='nagoya-u', name='名古屋大学附属図書館 古典籍', short_name='名大', prefix='nagoya-', label='名大藏本{edition}'),
     'kyoto': dict(id='kyoto-rmda', name='京都大学貴重資料デジタルアーカイブ', short_name='京大', prefix='kyoto-', label='京大藏本{edition}'),   # A9续
+    'kansai': dict(id='kansai', name='關西大學 KU-ORCAS（經 Japan Search）', short_name='關西大', prefix='kansai-', label='關西大藏本{edition}'),   # L5
+    'kyu': dict(id='kyujanggak', name='首爾大學奎章閣韓國學研究院 古典籍', short_name='奎章閣', prefix='kyu-', label='奎章閣藏本{edition}'),   # L5
+    'hku': dict(id='hku-fpsl', name='香港大學馮平山圖書館 善本書影像庫', short_name='港大', prefix='hku-', label='港大藏本{edition}'),   # L5
+    'harvard': dict(id='harvard', name='哈佛大學圖書館 哈佛燕京圖書館', short_name='哈佛', prefix='harvard-', label='哈佛燕京藏本{edition}'),   # L5
 })
 ARC_HOLDER = {'UCLA': 'UCLA', 'Art Institute of Chicago': '芝加哥藝術博物館', 'Berkeley': '加州大學柏克萊分校', 'Leiden': '萊頓民族學博物館',
               'British Museum': '大英博物館', 'MRAH': '布魯塞爾藝術歷史博物館', 'Marega': '梵蒂岡 Marega 文庫', 'arc_ritsumeikan': '立命館'}
-JPC1 = ('utokyo', 'ioc', 'shoryobu', 'keio', 'arc', 'nagoya', 'kyoto')
-_JPC1_KEY = dict(utokyo='utokyo_record', ioc='ioc_nu', shoryobu='shoryobu_id', keio='keio_record', arc='arc_record', nagoya='nagoya_record', kyoto='kyoto_record')
+JPC1 = ('utokyo', 'ioc', 'shoryobu', 'keio', 'arc', 'nagoya', 'kyoto', 'kansai', 'kyu', 'hku', 'harvard')
+_JPC1_KEY = dict(utokyo='utokyo_record', ioc='ioc_nu', shoryobu='shoryobu_id', keio='keio_record', arc='arc_record', nagoya='nagoya_record', kyoto='kyoto_record', kansai='kansai_record', kyu='kyu_record', hku='hku_record', harvard='harvard_record')
 VAGUE_EDITION = {'', '刊', '写', '寫', '刻', '抄', '鈔'}
 
 
@@ -103,6 +117,30 @@ def make_item(source, rec, types=('image',)):
         owner = (rec.get('extra') or {}).get('owner') or '國家圖書館'
         if owner != '國家圖書館':     # 站方含合作馆影像（柏克萊等），label 与 holder 写实际藏馆
             md['holder'] = NCLTW_HOLDER.get(owner, owner)
+        url = rec['url']
+    elif source == 'bodleian':
+        rid = rec['source_record_id']
+        md = dict(bodleian_record=rid, iiif_manifest=rec['image_url'])
+        hid = (rec.get('extra') or {}).get('holding_id') or ''
+        if hid:
+            md['shelfmark'] = hid
+        url = rec['url']
+    elif source == 'shuge':
+        rid = rec['source_record_id']
+        ex = rec.get('extra') or {}
+        md = dict(shuge_slug=rid)
+        if ex.get('holder'):
+            md['holder'] = ex['holder']
+        url = rec['url']
+    elif source in ('sdlib', 'hunan', 'berkeley', 'gujinlc', 'gslib'):
+        rid = rec['source_record_id']
+        ex = rec.get('extra') or {}
+        md = {{'sdlib': 'sdlib_record', 'hunan': 'hnlib_record', 'berkeley': 'berkeley_record', 'gujinlc': 'gujinlc_record', 'gslib': 'gslib_record'}[source]: rid}
+        if ex.get('holder'):
+            md['holder'] = ex['holder']
+        hid = ex.get('holding_id') or ''
+        if hid:
+            md['call_number'] = hid
         url = rec['url']
     elif source == 'korcis':
         rid = rec['source_record_id']

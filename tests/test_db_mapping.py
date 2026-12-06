@@ -31,12 +31,12 @@ WORK = {
 
 BOOK = {
     'id': '96mid1ogzk', 'type': 'book', 'work_id': 'd59df01avcw0', 'title': '紅樓夢', 'edition': '程甲本',
-    'edition_type': '活字本', 'revision': '1.0.0', 'revised_at': '2026-11-01', 'schema_version': 1,
+    'edition_type': '活字本', 'carrier': '原石', 'revision': '1.0.0', 'revised_at': '2026-11-01', 'schema_version': 1,
     'dating': {'certainty': 'inferred', 'source': 'catalog', 'basis': '據版本名', 'year_range': [1791, 1792],
                'later_repair': [{'x': 1}]},
     'physical_description': {'binding': '線裝', 'source': '館藏目錄'},
     'publication_info': {'details': '萃文書屋'},
-    'external_ids': {'zhsy_id': 'Z1'},
+    'external_ids': {'zhsy_id': 'Z1', 'jicheng': '02841', 'npm': '中銅000498'},
     'additional_titles': ['新鐫紅樓夢', {'book_title': '附刻一種', 'type': '附刻'}],
     'provenance': [{'institution': '國圖', 'call_number': 'A1', 'notes': '鈐印', 'source': 'nlc', 'seals': ['甲印'],
                     'seal_marks': [{'seal_id': 's1', 'note': '首葉'}, {'seal_id': 's2'}]},
