@@ -119,6 +119,8 @@ export interface TextIndex {
     heading_levels?: string[];
     /** 整理本才有：关联的作品 id（书名链接用） */
     work_id?: string;
+    /** 目录模式（spec/07 §3.3a）：mode 决定单位与目录展开；没写走旧推断 */
+    text_layout?: import('./text-layout').TextLayout;
 }
 
 /** 一章的内容：md 正文（可能没有）与章 json（整理本，可能没有） */
