@@ -361,3 +361,24 @@ def test_scan_fields_cli_v2_classification_dir(tmp_path, monkeypatch, capsys):
     fields = {(r["type"], r["field"]) for r in rows}
     assert ("classification", "classification/") in fields
     assert ("work", "classification") in fields
+
+
+# ---- text_layout（guji-format spec/07 §3.3a） ----
+from book_index_manager.schema_fields import validate_book_fields as _vbf, validate_work_fields as _vwf
+
+
+def test_text_layout_book():
+    ok = {'text_layout': {'mode': 'vol-collection-juan', 'levels': {'collection': '種'},
+                          'collections': [{'code': 'qin', 'title': '全秦文', 'work_id': 'd59gdzjpxywx', 'juan': 1, 'vols': [3]}]}}
+    assert _vbf(ok) == []
+    assert _vbf({'text_layout': {'mode': 'vol-juan'}}) == []
+    assert _vbf({}) == []
+    for bad in ({'mode': 'hui'}, {'mode': 'vol-part-juan'}, {'mode': 'vol-collection-juan'},
+                {'mode': 'vol-juan', 'collections': []}, {'mode': 'vol-juan', 'x': 1},
+                {'mode': 'vol-collection-juan', 'collections': [{'code': 'Qin', 'title': 'x'}]}):
+        assert _vbf({'text_layout': bad}), bad
+
+
+def test_text_layout_work():
+    assert _vwf({'text_layout': {'mode': 'pian'}}) == []
+    assert _vwf({'text_layout': {'mode': 'vol-juan'}})

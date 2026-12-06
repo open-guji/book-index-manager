@@ -278,6 +278,44 @@ def member_type_ok(d, reverse_has_book=False, reverse_has_work=False):
     return v == derive_member_type(d, reverse_has_book, reverse_has_work)
 
 
+# ---- text_layout（目录模式；guji-format spec/07 §3.3a，sheldon 2026-12-06 定） ----
+
+BOOK_LAYOUT_MODES = ('vol-juan', 'vol-collection-juan')     # Book 一律 vol 开头
+WORK_LAYOUT_MODES = ('juan', 'pian', 'hui')                 # Work 按内部结构（暂占位）
+_CODE_RE = re.compile(r'^[a-z][a-z0-9-]*$')
+
+
+def text_layout_ok(t, modes) -> Optional[str]:
+    """合法返回 None，否则返回原因。mode 决定逻辑；levels 只是显示名。"""
+    if not isinstance(t, dict):
+        return '非对象'
+    if t.get('mode') not in modes:
+        return f"mode 须为 {'／'.join(modes)}"
+    extra = set(t) - {'mode', 'levels', 'collections'}
+    if extra:
+        return f'多余字段 {sorted(extra)}'
+    lv = t.get('levels')
+    if lv is not None and not (isinstance(lv, dict) and all(isinstance(v, str) and v for v in lv.values())):
+        return 'levels 须为 {层: 名}'
+    cs = t.get('collections')
+    if t['mode'] == 'vol-collection-juan':
+        if not isinstance(cs, list) or not cs:
+            return 'vol-collection-juan 须有 collections'
+        seen = set()
+        for c in cs:
+            if not isinstance(c, dict) or not _CODE_RE.match(str(c.get('code', ''))) or not c.get('title'):
+                return f'collection 须有小写 code 与 title：{c!r}'
+            if c['code'] in seen:
+                return f"collection code 重复：{c['code']}"
+            seen.add(c['code'])
+            vols = c.get('vols')
+            if vols is not None and not (isinstance(vols, list) and all(isinstance(v, int) and v >= 1 for v in vols)):
+                return f"collection {c['code']} 的 vols 须为正整数列表"
+    elif cs is not None:
+        return '只有 vol-collection-juan 才有 collections'
+    return None
+
+
 # ---- 顶层聚合（返回 List[str]） ----
 
 def validate_work_fields(work: dict, vocab: Optional[Vocab] = None) -> List[str]:
@@ -288,6 +326,10 @@ def validate_work_fields(work: dict, vocab: Optional[Vocab] = None) -> List[str]
             errors.append('classification 非对象')
         elif vocab is not None and not classification_ok(c, vocab):
             errors.append(f'classification 非法：{c!r}')
+    if work.get('text_layout') is not None:
+        msg = text_layout_ok(work.get('text_layout'), WORK_LAYOUT_MODES)
+        if msg:
+            errors.append(f'text_layout 非法：{msg}')
     return errors
 
 
@@ -307,6 +349,10 @@ def validate_book_fields(book: dict, book_ids=None, work_ids=None) -> List[str]:
                                book_ids if book_ids is not None else {},
                                work_ids if work_ids is not None else {}):
             errors.append(f"base_edition 非法：{book.get('base_edition')!r}")
+    if book.get('text_layout') is not None:
+        msg = text_layout_ok(book.get('text_layout'), BOOK_LAYOUT_MODES)
+        if msg:
+            errors.append(f'text_layout 非法：{msg}')
     return errors
 
 
@@ -342,6 +388,7 @@ __all__ = [
     'BASE_EDITION_ROLES', 'base_edition_ok',
     'dates_ok', 'external_ids_ok',
     'MEMBER_TYPES', 'derive_member_type', 'member_type_ok',
+    'BOOK_LAYOUT_MODES', 'WORK_LAYOUT_MODES', 'text_layout_ok',
     'validate_work_fields', 'validate_book_fields',
     'validate_entity_fields', 'validate_collection_fields',
 ]
