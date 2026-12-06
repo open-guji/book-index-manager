@@ -316,8 +316,8 @@ PENDING_SCHEMA = ('related_works[].volume_index（work_relation）', 'related_wo
 PENDING_SCHEMA += ('Book.carrier',) + tuple('Book.external_ids.' + k for k in (
     'jicheng', 'mingtu', 'heji', 'npm', 'kyoto_takuhon', 'ihp_rub', 'nlc_rubbing'))
 
-# 地名（A12，book-index#3377／#3378 合后可删）
-PENDING_SCHEMA += ('Entity.places', 'Entity.coords', 'history[].coords（place_history）')
+# 地名（book-index#3380、A12 的 #3377／#3378 合后可删）
+PENDING_SCHEMA += ('Work.subject_place_ids', 'Book.publication_info.place_id', 'Entity.places', 'Entity.coords', 'history[].coords（place_history）')
 
 # 跨记录引用：(表, 列, 目标主表)。生成 NOT VALID 外键与悬空检查；目标可能是几类之一的（如 work_relation.dst
 # 可指 Collection、related_record.dst 可指 Book 或 Collection）只出悬空检查、不加外键。
