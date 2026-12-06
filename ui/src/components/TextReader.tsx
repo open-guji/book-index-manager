@@ -41,6 +41,7 @@ import { GujiTextViewer } from './Reader/GujiTextViewer';
 import { ZoomPanBox, type ZoomPanHandle } from './Reader/ZoomPanBox';
 import { useChapterWarpData, type ReaderWarpResolver } from './Reader/useChapterWarpData';
 import { useChapterEntities, type ReaderEntityResolver } from './Reader/useChapterEntities';
+import { collectionGroups, layoutUnit, textLayoutOf } from '../core/text-layout';
 import { headingKey, headingsFromPunct, nestHeadings, parseHeadingKey, sanitizeHeadings, type HeadingNode, type TextHeading } from '../core/text-headings';
 
 /** 对读章：章条目同时声明了逐字文本与像素框（char_file＋cord_file），正文由对读数据排出，版本目录下没有 .txt */
@@ -168,6 +169,9 @@ function asCollatedIndex(id: string, idx: TextIndex): CollatedEditionIndex {
 }
 
 function unitOf(version: TextVersion | undefined, idx: TextIndex | null): string {
+    // 目录模式（spec/07 §3.3a）写了就只认它，不再推断
+    const declared = layoutUnit(textLayoutOf(idx));
+    if (declared) return declared;
     if (idx?.type === 'kaozhen') return '章';
     if (idx?.juan_metadata && Object.values(idx.juan_metadata).some(m => m.vol_label)) return '冊';
     // 卷在标题符里（heading_levels，GUJI-240）：章就是册，目录写「冊2」而不是「卷2」
@@ -215,6 +219,16 @@ function buildToc(
             ...(hs.length > 0 ? { selectable: true, children: headingItems(f, nestHeadings(hs), convert) } : {}),
         };
     };
+    // vol-collection-juan：按 collection → 册 → 卷 展开（只改目录展开，URL 仍按册；spec/07 §3.3a）
+    const colls = collectionGroups(textLayoutOf(idx), idx.chapters.map(c => c.file));
+    if (colls.length > 0) {
+        return colls.map((g, i) => ({
+            key: `group:c${i}`,
+            label: convert(g.label),
+            hint: groupFileCount(g),
+            children: g.files.map(f => leaf(f)),
+        }));
+    }
     const groups = idx.juan_groups?.filter(g => g.files.some(f => byKey.has(f)) || g.children?.length);
     if (groups && groups.length > 0) {
         const walk = (g: import('../types').JuanGroup, path: string): ReaderTocItem => {

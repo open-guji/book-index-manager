@@ -159,6 +159,8 @@ export { adaptPunctJson, iiifVolumeOf } from './core/guji-pages';
 export type { PunctKind } from './core/guji-pages';
 export { headingsFromPunct, sanitizeHeadings, nestHeadings, headingKey, parseHeadingKey } from './core/text-headings';
 export type { TextHeading, HeadingNode } from './core/text-headings';
+export { textLayoutOf, layoutUnit, collectionGroups } from './core/text-layout';
+export type { TextLayout, TextLayoutMode, TextLayoutCollection } from './core/text-layout';
 export type { GujiPageInfo, GujiPageChar, GujiFigure } from './core/guji-pages';
 // 对读：char／cord（NNN.char.json＋NNN.cord.json，guji-format v0.1）适配
 export { adaptCharCord, adaptFig, adaptNorm, adaptNormDetailed } from './core/guji-char-cord';
