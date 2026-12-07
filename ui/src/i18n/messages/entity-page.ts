@@ -21,7 +21,9 @@ export const entityPage = defineMessages({
     fact: {
         works: '著作',
         pieces: '單篇',
+        coords: '坐標',
     },
+    coordsInherited: '沿用跨朝條',
     nZhong: '{n} 種',
     nPian: '{n} 篇',
     moreNames: '更多別名（{n}）',
@@ -79,7 +81,9 @@ export const entityPage = defineMessages({
     fact: {
         works: '著作',
         pieces: '单篇',
+        coords: '坐标',
     },
+    coordsInherited: '沿用跨朝条',
     nZhong: '{n} 种',
     nPian: '{n} 篇',
     moreNames: '更多别名（{n}）',

@@ -817,6 +817,10 @@ export interface EntityDetailData extends BaseDetailData {
     native_place_entity_id?: string;
     /** @deprecated 源档已无此字段（署名只在 Work.authors[].entity_id）；详情页读 `_works`。仅旧版 EntityDetail 还读 */
     works?: EntityWorkRef[];
+    /** 地名坐标（仅 place；book-index schema 2026-12 解禁）。precision：治所｜約略｜區域；basis：今治所｜古籍方位｜人工；source 必填（来源＋许可，如「GeoNames（CC BY 4.0）」） */
+    coords?: EntityCoords;
+    /** build 派生：朝代条无自有坐标、沿用跨朝条的坐标时为 true（不写进源档） */
+    _coords_inherited?: boolean;
     /** build 产物：著录本专名的作品（Work 卡，`id` 改名 `work_id`，另有 role） */
     _works?: DerivedEntityWork[];
     /** 外部数据库引用（CBDB 等） */
@@ -827,6 +831,16 @@ export interface EntityDetailData extends BaseDetailData {
     isDraft?: boolean;
     /** 印影等图（GUJI-538／544）：图本体在 book-index-asset，`file` 是仓内相对路径，URL＝资源根＋file */
     images?: EntityImage[];
+}
+
+/** Entity.coords */
+export interface EntityCoords {
+    lat: number;
+    lon: number;
+    precision?: string;
+    basis?: string;
+    source?: string;
+    note?: string;
 }
 
 /** Entity.images[]：file＋credit＋license 缺一则前端不出图 */
