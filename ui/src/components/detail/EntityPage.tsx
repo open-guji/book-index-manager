@@ -244,8 +244,15 @@ export const EntityPage: React.FC<EntityPageProps> = ({
         const n = works.length;
         if (n) out.push({ label: t('entityPage.fact.works'), value: t('entityPage.nZhong', { n }) });
         if (pieces.length) out.push({ label: t('entityPage.fact.pieces'), value: t('entityPage.nPian', { n: pieces.length }) });
+        const c = data.coords;
+        if (data.subtype === 'place' && c && Number.isFinite(c.lat) && Number.isFinite(c.lon)) {
+            const pos = `${Math.abs(c.lat).toFixed(2)}°${c.lat >= 0 ? 'N' : 'S'}, ${Math.abs(c.lon).toFixed(2)}°${c.lon >= 0 ? 'E' : 'W'}`;
+            const bits = [c.precision, c.basis, c.source, data._coords_inherited ? t('entityPage.coordsInherited') : '']
+                .filter(Boolean).map(x => convert(x as string)).join(' · ');
+            out.push({ label: t('entityPage.fact.coords'), value: bits ? `${pos}（${bits}）` : pos });
+        }
         return out;
-    }, [works, pieces, mainNames, convert, t]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [works, pieces, mainNames, data.coords, data.subtype, data._coords_inherited, convert, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
     /** 副题「字元晦，號晦庵」：各取第一个 */
     const firstOf = (types: string[]) => nameGroups.find(g => types.includes(g.label))?.names[0];
