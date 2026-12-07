@@ -350,6 +350,22 @@ describe('BookPage / CollectionPage / EntityPage（三栏）', () => {
         expect(screen.queryByText('b1')).toBeNull();
     });
 
+    it('Entity（地名）：有 coords 时事实表出「坐標」一行，含精度、依据、来源；无 coords 不出', async () => {
+        const place = {
+            id: 'p1', type: 'entity', subtype: 'place', title: '建陽', primary_name: '建陽',
+            coords: { lat: 27.33, lon: 118.12, precision: '約略', basis: '今治所', source: 'GeoNames（CC BY 4.0）' },
+            _coords_inherited: true,
+        } as unknown as IndexDetailData;
+        const { unmount } = render(<BookDetailLayout {...props(place)} />);
+        const el = await screen.findByText(/27\.33°N, 118\.12°E/);
+        expect(el.textContent).toMatch(/約略 · 今治所 · GeoNames（CC BY 4\.0）/);
+        expect(el.textContent).toMatch(/沿用跨朝條/);
+        expect(screen.getByText('坐標')).toBeTruthy();
+        unmount();
+        render(<BookDetailLayout {...props({ ...place, coords: undefined } as unknown as IndexDetailData)} />);
+        expect(screen.queryByText('坐標')).toBeNull();
+    });
+
     it('Entity：别名分类进提要卡，著作表按职任页签筛选', async () => {
         const ent = {
             id: 'e1', type: 'entity', subtype: 'people', title: '孔子', primary_name: '孔子',
