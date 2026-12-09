@@ -261,3 +261,7 @@ Apache 2.0
 卡片里 `{id, h:1}` 的枢纽引用没有 title，名称取自 `_hubs.json`：`IndexStorage.getHubs?()` 提供（`BundleStorage` 默认读 `${basePath}/_hubs.json`，可用 `hubsPath` 改相对路径）；不提供时枢纽引用无名，页面回退显示 ID。`BookDetailLayout` 会给传入的 `transport` 套一层 `withHubTitles`（只补枢纽卡的 `title`，不改字段形状）。夹具取自 book-index `schema-v2` 的 `build/contract-sample/`（`tests/unit/fixtures/contract-sample/`）。
 
 `tests/unit/DerivedGolden.test.tsx` 用 `tests/unit/fixtures/derived-golden/`（真实 build 产物里挑的 47 个样本）逐字节比对整页渲染，改页面后输出有意变化时才重新生成（见该测试文件头部）。
+
+## 打包方式（0.66.23 起）
+
+`dist/` 按源码模块逐个输出（`preserveModules`），`package.json` 声明 `"sideEffects": ["**/*.css"]`。消费方（Next／webpack／Vite）因此能按页面只取用到的模块：阅读页不再带上目录、检索、元数据首页的代码。**新增模块不要在顶层做有副作用的事**（注册、改全局、import 样式文件）；确需如此，把该文件加进 `sideEffects` 白名单。体积数字见 kaiyuanguji-web `docs/模块化拆包评估.md`。
