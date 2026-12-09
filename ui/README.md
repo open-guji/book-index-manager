@@ -261,3 +261,21 @@ Apache 2.0
 卡片里 `{id, h:1}` 的枢纽引用没有 title，名称取自 `_hubs.json`：`IndexStorage.getHubs?()` 提供（`BundleStorage` 默认读 `${basePath}/_hubs.json`，可用 `hubsPath` 改相对路径）；不提供时枢纽引用无名，页面回退显示 ID。`BookDetailLayout` 会给传入的 `transport` 套一层 `withHubTitles`（只补枢纽卡的 `title`，不改字段形状）。夹具取自 book-index `schema-v2` 的 `build/contract-sample/`（`tests/unit/fixtures/contract-sample/`）。
 
 `tests/unit/DerivedGolden.test.tsx` 用 `tests/unit/fixtures/derived-golden/`（真实 build 产物里挑的 47 个样本）逐字节比对整页渲染，改页面后输出有意变化时才重新生成（见该测试文件头部）。
+
+## 子入口（0.66.23 起）
+
+根入口 `book-index-ui` 保留兼容，**新代码按用途走子入口**，页面只带自己用到的模块：
+
+| 子入口 | 内容 | 源文件 |
+|---|---|---|
+| `book-index-ui/core` | 无 React 的数据层：ID、存储接口、数据格式读取与适配、文本模型、版式计算、详情数据派生、检索筛选。服务端、脚本、边缘函数也能用 | `src/core-entry.ts` |
+| `book-index-ui/reader` | 阅读器：`TextReader`、插件接口、Reader 外壳、正文实体标注、全文表格渲染 | `src/reader-entry.ts` |
+| `book-index-ui/browse` | 目录、详情页、检索、元数据首页、阅读首页、版本源流、`IndexBrowser` | `src/browse-entry.ts` |
+| `book-index-ui/common` | i18n（含繁简）、主题、反馈组件、书目链接、通用小部件 | `src/common-entry.ts` |
+| `book-index-ui/storage`、`/editor`、`/variant-supplement` | 存储实现、条目编辑器、异体字补充表 | 同前 |
+
+新增导出时：先加进 `index.ts`，再加进四个子入口之一（`tests/unit/entries.test.ts` 会检查「根入口每个导出恰好在一个子入口，且子入口没有多余导出」）。
+
+## 打包方式（0.66.23 起）
+
+`dist/` 按源码模块逐个输出（`preserveModules`），`package.json` 声明 `"sideEffects": ["**/*.css"]`。消费方（Next／webpack／Vite）因此能按页面只取用到的模块：阅读页不再带上目录、检索、元数据首页的代码。**新增模块不要在顶层做有副作用的事**（注册、改全局、import 样式文件）；确需如此，把该文件加进 `sideEffects` 白名单。体积数字见 kaiyuanguji-web `docs/模块化拆包评估.md`。

@@ -20,6 +20,10 @@ export default defineConfig(({ mode }) => {
             index: resolve(__dirname, 'src/index.ts'),
             storage: resolve(__dirname, 'src/storage-entry.ts'),
             editor: resolve(__dirname, 'src/editor-entry.ts'),
+            core: resolve(__dirname, 'src/core-entry.ts'),
+            reader: resolve(__dirname, 'src/reader-entry.ts'),
+            browse: resolve(__dirname, 'src/browse-entry.ts'),
+            common: resolve(__dirname, 'src/common-entry.ts'),
             'variant-supplement': resolve(__dirname, 'src/i18n/variant-supplement.ts'),
           },
           name: 'BookIndexUI',
@@ -36,6 +40,10 @@ export default defineConfig(({ mode }) => {
             'react-markdown', 'remark-gfm',
           ],
           output: {
+            // 按源码模块输出（不再合并成一个大 index.js），配合 package.json 的 sideEffects:false，
+            // 消费方打包器才能按页面只取用到的模块（见 kaiyuanguji-web docs/模块化拆包评估.md）
+            preserveModules: true,
+            preserveModulesRoot: 'src',
             globals: {
               react: 'React',
               'react-dom': 'ReactDOM',
