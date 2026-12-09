@@ -31,6 +31,26 @@
       "import": "./dist/storage.js",
       "require": "./dist/storage.cjs"
     },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js",
+      "require": "./dist/core.cjs"
+    },
+    "./reader": {
+      "types": "./dist/reader.d.ts",
+      "import": "./dist/reader.js",
+      "require": "./dist/reader.cjs"
+    },
+    "./browse": {
+      "types": "./dist/browse.d.ts",
+      "import": "./dist/browse.js",
+      "require": "./dist/browse.cjs"
+    },
+    "./common": {
+      "types": "./dist/common.d.ts",
+      "import": "./dist/common.js",
+      "require": "./dist/common.cjs"
+    },
     "./editor": {
       "types": "./dist/editor.d.ts",
       "import": "./dist/editor.js",
