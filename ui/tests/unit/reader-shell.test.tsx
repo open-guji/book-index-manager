@@ -539,11 +539,11 @@ describe('阅读设置侧栏（overview#463）', () => {
         const { loadReaderPrefs } = await import('../../src/components/Reader/prefs');
         localStorage.setItem('bim-reader-prefs', JSON.stringify({ fontSize: 20, readingMode: 'paragraph', properNames: true, workLinks: false }));
         // 旧键 properNames:true 迁到 properNameMode:'full'
-        expect(loadReaderPrefs()).toMatchObject({ fontSize: 20, readingMode: 'paragraph', properNameMode: 'full', workLinks: false, fontFamily: 'system' });
+        expect(loadReaderPrefs()).toMatchObject({ fontSize: 20, readingMode: 'paragraph', properNameMode: 'full', workLinks: false, fontFamily: 'song' });
         localStorage.setItem('bim-reader-prefs', JSON.stringify({ fontFamily: 'kai' }));
         expect(loadReaderPrefs().fontFamily).toBe('kai');
         localStorage.setItem('bim-reader-prefs', JSON.stringify({ fontFamily: 'comic-sans' }));
-        expect(loadReaderPrefs().fontFamily).toBe('system');
+        expect(loadReaderPrefs().fontFamily).toBe('song');
     });
 
     it('顶栏只留繁简、A−／A+、设置键；专名线等收进侧栏，分文字／标注／版面三组', () => {
@@ -559,10 +559,10 @@ describe('阅读设置侧栏（overview#463）', () => {
         expect(screen.queryByRole('complementary', { name: '閱讀設置' })).toBeNull();
     });
 
-    it('字体选项写进 --bimrd-ff；默认是黑体（跟站点界面字体一致），选宋体＝不覆盖 --bim-font-reading', () => {
+    it('字体选项写进 --bimrd-ff；选宋体（默认）不覆盖站点字体', () => {
         const { container } = render(<LocaleProvider locale="zh-Hant"><Harness toc={FEW} /></LocaleProvider>);
         const root = container.querySelector<HTMLElement>('.bim-rd')!;
-        expect(root.style.getPropertyValue('--bimrd-ff')).toBe('var(--bim-font-ui)');
+        expect(root.style.getPropertyValue('--bimrd-ff')).toBe('');
         openSettings();
         fireEvent.change(screen.getByRole('combobox', { name: '字體' }), { target: { value: 'kai' } });
         expect(root.style.getPropertyValue('--bimrd-ff')).toContain('Kaiti');
