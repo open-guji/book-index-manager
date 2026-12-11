@@ -76,12 +76,25 @@ describe('prefs：迁移', () => {
         put({ v: 2, pageBreaks: true, bookTitleStyle: 'wavy' });
         expect(loadReaderPrefs()).toMatchObject({ pageBreaks: true, bookTitleStyle: 'wavy' });
         saveReaderPrefs(loadReaderPrefs());
-        expect(JSON.parse(localStorage.getItem(KEY)!).v).toBe(3);
+        expect(JSON.parse(localStorage.getItem(KEY)!).v).toBe(4);
         // preserveMargins 默认改为关（2026-11-08）：v2 及更早存档里的值不算用户选的，只认 v3
         put({ v: 2, preserveMargins: true });
         expect(loadReaderPrefs().preserveMargins).toBe(false);
         put({ v: 3, preserveMargins: true });
         expect(loadReaderPrefs().preserveMargins).toBe(true);
+    });
+
+    it('正文字体默认黑体（跟站点一致）；旧存档里的 song 是旧默认，只有 v4 的 song 才是用户选的；kai／system 一直照用', () => {
+        localStorage.clear();
+        expect(loadReaderPrefs().fontFamily).toBe('system');
+        put({ fontFamily: 'song' });
+        expect(loadReaderPrefs().fontFamily).toBe('system');
+        put({ v: 3, fontFamily: 'song' });
+        expect(loadReaderPrefs().fontFamily).toBe('system');
+        put({ v: 4, fontFamily: 'song' });
+        expect(loadReaderPrefs().fontFamily).toBe('song');
+        put({ fontFamily: 'kai' });
+        expect(loadReaderPrefs().fontFamily).toBe('kai');
     });
 });
 

@@ -19,7 +19,8 @@ export interface ZoomPanBoxProps {
 const DRAG_THRESHOLD = 4;
 
 /**
- * 书影缩放平移容器：滚轮以指针为锚缩放（1–6 倍）、触控板捏合（ctrl＋wheel）、双指捏合、放大后拖动平移、双击复位。
+ * 书影缩放平移容器：Ctrl＋滚轮（触控板捏合同）以指针为锚缩放（1–6 倍）、双指捏合、放大后拖动或滚轮平移、双击复位。
+ * 不带 Ctrl 的滚轮在 1 倍时不拦（交给阅读器换页／滚动），只剩一种逻辑：滚轮＝翻，Ctrl＋滚轮＝缩放。
  * 变换施加在内层一个 div 上，canvas 与叠在上面的字框 SVG 同在其中，所以高亮层自动同步；
  * 拖动结束时的那一下 click 在捕获阶段吞掉，不会触发「点字框选字」。
  */
@@ -70,12 +71,18 @@ export const ZoomPanBox = forwardRef<ZoomPanHandle, ZoomPanBoxProps>(function Zo
         const el = boxRef.current;
         if (!el) return;
         const onWheel = (e: WheelEvent) => {
-            const factor = wheelFactor(e.deltaY, e.deltaMode, e.ctrlKey);
-            // 已是 1 倍还往缩小方向滚：不拦，让页面照常滚动
-            if (viewRef.current.s <= 1 && factor < 1) return;
-            e.preventDefault();
             const { w, h, left, top } = size();
-            setView(zoomAt(viewRef.current, e.clientX - left, e.clientY - top, factor, w, h));
+            // 缩放只认 Ctrl＋滚轮（触控板捏合在浏览器里也是 ctrl＋wheel）；不带 Ctrl 的滚轮不缩放
+            if (e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                setView(zoomAt(viewRef.current, e.clientX - left, e.clientY - top, wheelFactor(e.deltaY, e.deltaMode, true), w, h));
+                return;
+            }
+            // 1 倍时不拦：滚轮交给阅读器换页／滚动；放大后滚轮用来平移书影
+            if (viewRef.current.s <= 1) return;
+            e.preventDefault();
+            const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+            setView(panBy(viewRef.current, -e.deltaX * k, -e.deltaY * k, w, h));
         };
         el.addEventListener('wheel', onWheel, { passive: false });
         return () => el.removeEventListener('wheel', onWheel);
