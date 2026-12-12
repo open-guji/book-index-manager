@@ -20,6 +20,8 @@ export const RESULT_PAGE_SIZE = 50;
 const ALL_TAB_LIMIT = 5;
 /** Meili 默认只翻到前 1000 条（代理 MAX_OFFSET），页码封顶 */
 const MAX_HITS = 1000;
+/** 书目页签是作品＋版本两类各封顶 1000，翻页上限随之翻倍 */
+const hitCap = (ty: ResultTab) => ty === 'work' ? MAX_HITS * 2 : MAX_HITS;
 
 /**
  * 命中数：到了上限（Meili pagination.maxTotalHits，默认 1000）的写「1,000+」——
@@ -33,7 +35,8 @@ export type SearchView = 'table' | 'card';
 export type ResultTab = IndexType | 'all';
 
 const TAB_PARAM: Record<string, IndexType> = {
-    work: 'work', works: 'work', book: 'book', books: 'book',
+    // 作品与版本合并成一个页签（2026-12，读者反馈）：旧链接里的 ?tab=book 落到合并后的页签
+    work: 'work', works: 'work', book: 'work', books: 'work', catalog: 'work',
     collection: 'collection', collections: 'collection', entity: 'entity', entities: 'entity',
 };
 
@@ -47,8 +50,13 @@ export function resultTabToParam(tab: ResultTab): string | null {
     return tab === 'all' ? null : tab;
 }
 
-/** 页签／分组的顺序（设计稿：作品／丛编／版本／人物） */
-const TAB_ORDER: IndexType[] = ['work', 'collection', 'book', 'entity'];
+/**
+ * 页签的顺序：书目（作品＋版本合并）／丛编／人物。
+ * 页签 'work' 即「书目」：先列作品、再列版本（与「全部」里的顺序一致），版本行在题名下带版本信息。
+ */
+const TAB_ORDER: IndexType[] = ['work', 'collection', 'entity'];
+/** 「全部」里各类的出现顺序（书目里作品在前、版本在后） */
+const ALL_ORDER: IndexType[] = ['work', 'book', 'collection', 'entity'];
 const KEY_OF: Record<IndexType, keyof GroupedSearchResult> = { work: 'works', collection: 'collections', book: 'books', entity: 'entities' };
 const TOTAL_OF: Record<IndexType, keyof GroupedSearchResult> = { work: 'totalWorks', collection: 'totalCollections', book: 'totalBooks', entity: 'totalEntities' };
 
@@ -86,8 +94,44 @@ export interface SearchResultsProps {
     onPageChange?: (page: number) => void;
 }
 
-const totals = (r: GroupedSearchResult | null, type: IndexType) => ((r?.[TOTAL_OF[type]] as number | undefined) ?? 0);
-const entriesOf = (r: GroupedSearchResult | null, type: IndexType) => ((r?.[KEY_OF[type]] as IndexEntry[] | undefined) ?? []);
+const rawTotal = (r: GroupedSearchResult | null, type: IndexType) => ((r?.[TOTAL_OF[type]] as number | undefined) ?? 0);
+const rawEntries = (r: GroupedSearchResult | null, type: IndexType) => ((r?.[KEY_OF[type]] as IndexEntry[] | undefined) ?? []);
+/** 页签条数：书目＝作品＋版本 */
+const totals = (r: GroupedSearchResult | null, type: IndexType) => type === 'work' ? rawTotal(r, 'work') + rawTotal(r, 'book') : rawTotal(r, type);
+const entriesOf = (r: GroupedSearchResult | null, type: IndexType) => type === 'work' ? [...rawEntries(r, 'work'), ...rawEntries(r, 'book')] : rawEntries(r, type);
+
+/**
+ * 书目页签的第 page 页：作品在前、版本在后，拼成一条连续的列表。
+ * transport 只会按类分页，所以按全局下标切出这一页对应的作品页、版本页再拼起来（最多各 2 次请求）。
+ */
+export async function searchCatalogPage(
+    transport: IndexStorage, query: string, page: number, pageSize: number, filters: SearchFilters,
+): Promise<{ entries: IndexEntry[]; total: number }> {
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize;
+    // 版本总数（页签总数要用）：取 1 条，与作品页并发
+    const bCount = transport.search(query, 'book', { page: 1, pageSize: 1, filters });
+    const first = await transport.search(query, 'work', { page: Math.floor(from / pageSize) + 1, pageSize, filters });
+    const nWork = first.total;
+    const slice = (r: { entries: IndexEntry[] }, offset: number, a: number, b: number) =>
+        r.entries.slice(Math.max(0, a - offset), Math.max(0, b - offset));
+    // 作品这一页内的部分
+    const pageStart = Math.floor(from / pageSize) * pageSize;
+    let entries = slice(first, pageStart, from, Math.min(to, nWork));
+    let nBook = (await bCount).total;
+    if (to > nWork) {
+        // 版本的下标区间 [bFrom, bTo)
+        const bFrom = Math.max(0, from - nWork);
+        const bTo = to - nWork;
+        const bFirst = Math.floor(bFrom / pageSize);
+        const bLast = Math.floor((bTo - 1) / pageSize);
+        const rs = [];
+        for (let i = bFirst; i <= bLast; i++) rs.push(await transport.search(query, 'book', { page: i + 1, pageSize, filters }));
+        const got = rs.flatMap(r => r.entries).slice(bFrom - bFirst * pageSize, bTo - bFirst * pageSize);
+        entries = [...entries, ...got];
+    }
+    return { entries, total: nWork + nBook };
+}
 
 /**
  * 搜索页 v4 结果区（overview#298）：左栏筛选＋类型页签＋表格／卡片视图＋翻页。
@@ -204,7 +248,9 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
         setBusy(true);
         (async () => {
             try {
-                const r = await transport.search(query, activeType, { page, pageSize: RESULT_PAGE_SIZE, filters });
+                const r = activeType === 'work'
+                    ? await searchCatalogPage(transport, query, page, RESULT_PAGE_SIZE, filters)
+                    : await transport.search(query, activeType, { page, pageSize: RESULT_PAGE_SIZE, filters });
                 if (!cancelled) setTyped({ key: typedKey, entries: r.entries, total: r.total });
             } catch (err) {
                 if (!cancelled) { setError(err instanceof Error ? err.message : String(err)); setTyped(null); }
@@ -222,7 +268,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
 
     useEffect(() => {
         if (activeType === 'all' || !current || busy) return;
-        const capped = Math.min(current.total, MAX_HITS);
+        const capped = Math.min(current.total, hitCap(activeType));
         const target = clampPage(page, capped, RESULT_PAGE_SIZE);
         if (current.entries.length === 0 && capped > 0 && target !== page) { setPage(target); onPageChange?.(target); }
     }, [activeType, current, busy, page]);
@@ -255,12 +301,13 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
         return out;
     }, [filters, onFiltersChange, v, t]);
 
+    const tabName = (ty: IndexType) => ty === 'work' ? t.search.catalogTab : typeName(ty);
     const commonProps = { query, onEntryLinkClick, typeName };
     const renderList = (entries: IndexEntry[]) => view === 'table'
         ? <SearchResultsTable entries={entries} {...commonProps} />
         : <SearchCardGrid entries={entries} {...commonProps} />;
 
-    const allTabEntries = TAB_ORDER.flatMap(ty => entriesOf(all, ty));
+    const allTabEntries = ALL_ORDER.flatMap(ty => rawEntries(all, ty));
 
     return (
         <div className="bim-sr-layout" data-nofilters={supported ? undefined : 'true'}>
@@ -275,7 +322,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
                         </TabButton>
                         {tabs.map(ty => (
                             <TabButton key={ty} on={activeType === ty} onClick={() => choose(ty)}>
-                                {typeName(ty)} <small>{formatHitCount(totals(all, ty))}</small>
+                                {tabName(ty)} <small>{formatHitCount(totals(all, ty))}</small>
                             </TabButton>
                         ))}
                     </div>
@@ -339,7 +386,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
                                     <section key={ty} style={{ marginTop: 22 }}>
                                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
                                             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, letterSpacing: '.1em', display: 'flex', alignItems: 'center', gap: 8 }}>
-                                                <TypeMark type={ty} size={8} />{typeName(ty)}
+                                                <TypeMark type={ty} size={8} />{tabName(ty)}
                                                 <span style={{ fontSize: 12.5, fontWeight: 400, color: bim('meta-fg') }}>{formatHitCount(totals(all, ty))} {t.unit.items}</span>
                                             </h2>
                                             {totals(all, ty) > entriesOf(all, ty).length && (
@@ -362,7 +409,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
                 {!error && activeType !== 'all' && current && current.entries.length > 0 && (
                     <>
                         {renderList(current.entries)}
-                        <ResultPager page={page} pageSize={RESULT_PAGE_SIZE} total={Math.min(current.total, MAX_HITS)} totalLabel={formatHitCount(current.total)} onPage={goPage} />
+                        <ResultPager page={page} pageSize={RESULT_PAGE_SIZE} total={Math.min(current.total, hitCap(activeType))} totalLabel={formatHitCount(current.total)} onPage={goPage} />
                     </>
                 )}
                 {/* 这一类这一页没有条目（页码过期／越界、或与「全部」的总数对不上）：给空状态，不留白 */}
