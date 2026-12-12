@@ -294,7 +294,7 @@ describe('IndexBrowser（filtersEnabled）结果区', () => {
         expect(screen.getByRole('link', { name: '宋建安黃善夫家塾刻本' }).closest('tr')!.textContent).toContain('—');
         const tabs = screen.getByRole('group', { name: /結果分類|结果分类/ });
         expect(within(tabs).getByRole('button', { name: /全部/ }).textContent).toContain('122');
-        expect(within(tabs).getByRole('button', { name: /作品/ }).textContent).toContain('120');
+        expect(within(tabs).getByRole('button', { name: /書目/ }).textContent).toContain('121');
     });
 
     it('表格／卡片切换：选择存 localStorage，重新挂载仍是卡片', async () => {
@@ -334,7 +334,7 @@ describe('IndexBrowser（filtersEnabled）结果区', () => {
         const search = vi.fn();
         mount({ filters: F({ hasImage: true }) }, { search });
         await waitFor(() => expect(screen.getByRole('table')).toBeTruthy());
-        fireEvent.click(within(screen.getByRole('group', { name: /結果分類|结果分类/ })).getByRole('button', { name: /作品/ }));
+        fireEvent.click(within(screen.getByRole('group', { name: /結果分類|结果分类/ })).getByRole('button', { name: /書目/ }));
         await waitFor(() => expect(search).toHaveBeenCalledWith('史記', 'work', { page: 1, pageSize: 50, filters: F({ hasImage: true }) }));
         const pager = await screen.findByRole('navigation', { name: '翻頁' });
         expect(pager.textContent).toContain('共 120 條 · 每頁 50 條 · 第 1 / 3 頁');
@@ -348,7 +348,7 @@ describe('IndexBrowser（filtersEnabled）结果区', () => {
         const all = vi.fn();
         const { rerender } = mount({ filters: EMPTY_FILTERS }, { all, search });
         await waitFor(() => expect(screen.getByRole('table')).toBeTruthy());
-        fireEvent.click(within(screen.getByRole('group', { name: /結果分類|结果分类/ })).getByRole('button', { name: /作品/ }));
+        fireEvent.click(within(screen.getByRole('group', { name: /結果分類|结果分类/ })).getByRole('button', { name: /書目/ }));
         await waitFor(() => expect(search).toHaveBeenCalled());
         rerender(<IndexBrowser transport={transportWith({ all, search })} hideModeIndicator initialQuery="史記" filtersEnabled filters={F({ loss: 'extant' })} />);
         await waitFor(() => expect(all).toHaveBeenLastCalledWith('史記', 5, F({ loss: 'extant' })));
@@ -407,7 +407,7 @@ describe('类型页签当页没有条目', () => {
         (t as unknown as { search: unknown }).search = async (_q: string, _ty: string, o: { page?: number }) => ({ entries: [], total: 0, page: o.page ?? 1, pageSize: 50 });
         render(<IndexBrowser transport={t} hideModeIndicator initialQuery="史記" filtersEnabled />);
         await waitFor(() => expect(screen.getByRole('table')).toBeTruthy());
-        fireEvent.click(within(screen.getByRole('group', { name: /結果分類|结果分类/ })).getByRole('button', { name: /作品/ }));
+        fireEvent.click(within(screen.getByRole('group', { name: /結果分類|结果分类/ })).getByRole('button', { name: /書目/ }));
         expect(await screen.findByText(/未找到與「史記」相關的結果/)).toBeTruthy();
         fireEvent.click(document.querySelector('.bim-sr-empty .bim-sr-clear') as HTMLElement);
         await waitFor(() => expect(screen.getByRole('table')).toBeTruthy());
@@ -439,14 +439,14 @@ describe('命中数封顶（overview#359 P2-9）', () => {
         (t as unknown as { search: unknown }).search = async (_q: string, _ty: string, o: { page?: number }) => ({ entries: WORKS, total: 1000, page: o.page ?? 1, pageSize: 50 });
         render(<IndexBrowser transport={t} hideModeIndicator initialQuery="史記" filtersEnabled />);
         const tabs = await screen.findByRole('group', { name: /結果分類|结果分类/ });
-        expect(within(tabs).getByRole('button', { name: /作品/ }).textContent).toContain('1,000+');
+        expect(within(tabs).getByRole('button', { name: /書目/ }).textContent).toContain('1,000+');
         expect(within(tabs).getByRole('button', { name: /人物/ }).textContent).toContain('632');
         expect(within(tabs).getByRole('button', { name: /人物/ }).textContent).not.toContain('+');
         expect(within(tabs).getByRole('button', { name: /全部/ }).textContent).toContain('1,633+');
-        fireEvent.click(within(tabs).getByRole('button', { name: /作品/ }));
+        fireEvent.click(within(tabs).getByRole('button', { name: /書目/ }));
         const pager = await screen.findByRole('navigation', { name: '翻頁' });
         expect(pager.textContent).toContain('共 1,000+ 條');
-        expect(pager.textContent).toContain('第 1 / 20 頁');
+        expect(pager.textContent).toContain('第 1 / 40 頁');
     });
 });
 
@@ -454,14 +454,15 @@ describe('页签切换：加载态、不挂旧结果（overview#359 P2-2）', ()
     it('从「人物」切「作品」：人物条目立即撤下、出「加载中」，作品结果到了再换上', async () => {
         const t = transportWith();
         let release!: () => void;
+        const gate = new Promise<void>((r) => { release = r; });
         (t as unknown as { search: unknown }).search = (_q: string, ty: string, o: { page?: number }) => ty === 'entity'
             ? Promise.resolve({ entries: PEOPLE, total: 1, page: o.page ?? 1, pageSize: 50 })
-            : new Promise((r) => { release = () => r({ entries: WORKS, total: 120, page: o.page ?? 1, pageSize: 50 }); });
+            : gate.then(() => ({ entries: WORKS, total: 120, page: o.page ?? 1, pageSize: 50 }));
         render(<IndexBrowser transport={t} hideModeIndicator initialQuery="史記" filtersEnabled />);
         const tabs = await screen.findByRole('group', { name: /結果分類|结果分类/ });
         fireEvent.click(within(tabs).getByRole('button', { name: /人物/ }));
         expect(await screen.findByRole('link', { name: '司馬遷' })).toBeTruthy();
-        fireEvent.click(within(tabs).getByRole('button', { name: /作品/ }));
+        fireEvent.click(within(tabs).getByRole('button', { name: /書目/ }));
         expect(screen.queryByRole('link', { name: '司馬遷' })).toBeNull();
         expect(screen.getByRole('status').textContent).toMatch(/加載中|加载中/);
         release();
@@ -474,7 +475,8 @@ describe('页签进地址（overview#359 P2-3）', () => {
     it('resultTabFromParam：单复数都认，认不出回「全部」；resultTabToParam：「全部」不进地址', async () => {
         const { resultTabFromParam, resultTabToParam } = await import('../../src/components/search/SearchResults');
         expect(resultTabFromParam('works')).toBe('work');
-        expect(resultTabFromParam('book')).toBe('book');
+        // 作品与版本合并成「書目」页签：旧链接 ?tab=book 落到它
+        expect(resultTabFromParam('book')).toBe('work');
         expect(resultTabFromParam('Entities')).toBe('entity');
         expect(resultTabFromParam('collection')).toBe('collection');
         expect(resultTabFromParam('x')).toBe('all');
@@ -488,9 +490,9 @@ describe('页签进地址（overview#359 P2-3）', () => {
         const onResultTabChange = vi.fn();
         mount({ resultTab: 'work', onResultTabChange }, { search });
         expect(await screen.findByRole('link', { name: '史記集解' })).toBeTruthy();
-        expect(search.mock.calls[0][1]).toBe('work');
+        expect(search.mock.calls.some(([, ty]) => ty === 'work')).toBe(true);
         const tabs = screen.getByRole('group', { name: /結果分類|结果分类/ });
-        expect(within(tabs).getByRole('button', { name: /作品/ }).getAttribute('aria-pressed')).toBe('true');
+        expect(within(tabs).getByRole('button', { name: /書目/ }).getAttribute('aria-pressed')).toBe('true');
         fireEvent.click(within(tabs).getByRole('button', { name: /全部/ }));
         expect(onResultTabChange).toHaveBeenLastCalledWith('all');
     });
@@ -518,7 +520,7 @@ describe('受控页签下翻页（overview#359 P2-3 回归）', () => {
         const onResultTabChange = vi.fn();
         const { rerender } = render(<IndexBrowser transport={t} hideModeIndicator initialQuery="史記" filtersEnabled resultTab="all" onResultTabChange={onResultTabChange} />);
         const tabs = await screen.findByRole('group', { name: /結果分類|结果分类/ });
-        fireEvent.click(within(tabs).getByRole('button', { name: /作品/ }));
+        fireEvent.click(within(tabs).getByRole('button', { name: /書目/ }));
         expect(onResultTabChange).toHaveBeenLastCalledWith('work');
         // 宿主还没把地址改过来时，读者已经翻到第 2 页
         const pager = await screen.findByRole('navigation', { name: '翻頁' });
@@ -563,7 +565,7 @@ describe('页码进地址（受控 resultPage）', () => {
         const search = vi.fn();
         render(<IndexBrowser transport={pagedTransport(search)} hideModeIndicator initialQuery="史記" filtersEnabled resultTab="work" resultPage={2} />);
         expect(await screen.findByRole('link', { name: '第2頁首條' })).toBeTruthy();
-        expect(search.mock.calls.every(([, , o]) => o.page === 2)).toBe(true);
+        expect(search.mock.calls.filter(([, ty]) => ty === 'work').every(([, , o]) => o.page === 2)).toBe(true);
     });
 
     it('点页码：回调 onResultPageChange，结果区已滚出视口时滚回顶部', async () => {
@@ -617,5 +619,40 @@ describe('页码进地址（受控 resultPage）', () => {
         await screen.findByRole('link', { name: '司馬遷' });
         rerender(<IndexBrowser transport={t} hideModeIndicator initialQuery="史記" filtersEnabled resultTab="work" resultPage={2} />);
         expect(await screen.findByRole('link', { name: '第2頁首條' })).toBeTruthy();
+    });
+});
+
+describe('书目页签（作品＋版本合并）', () => {
+    it('searchCatalogPage：作品在前、版本在后，跨页边界拼成连续的一页，总数＝作品＋版本', async () => {
+        const { searchCatalogPage } = await import('../../src/components/search/SearchResults');
+        const mkAll = (ty: string, n: number) => Array.from({ length: n }, (_, i) => mk(`${ty}${i}`, ty as 'work' | 'book', `${ty}${i}`));
+        const WN = 7, BN = 6, SIZE = 5;
+        const transport = {
+            search: async (_q: string, ty: string, o: { page?: number; pageSize?: number }) => {
+                const all = ty === 'work' ? mkAll('work', WN) : mkAll('book', BN);
+                const p = o.page ?? 1, sz = o.pageSize ?? SIZE;
+                return { entries: all.slice((p - 1) * sz, p * sz), total: all.length, page: p, pageSize: sz };
+            },
+        } as unknown as Parameters<typeof searchCatalogPage>[0];
+        const f = {} as Parameters<typeof searchCatalogPage>[4];
+        const p1 = await searchCatalogPage(transport, 'q', 1, SIZE, f);
+        expect(p1.entries.map(e => e.id)).toEqual(['work0', 'work1', 'work2', 'work3', 'work4']);
+        expect(p1.total).toBe(13);
+        const p2 = await searchCatalogPage(transport, 'q', 2, SIZE, f);   // 作品最后 2 条＋版本前 3 条
+        expect(p2.entries.map(e => e.id)).toEqual(['work5', 'work6', 'book0', 'book1', 'book2']);
+        const p3 = await searchCatalogPage(transport, 'q', 3, SIZE, f);
+        expect(p3.entries.map(e => e.id)).toEqual(['book3', 'book4', 'book5']);
+    });
+
+    it('表格：版本行题名下带「版本」，年代列标成书／刊刻', async () => {
+        const t = transportWith();
+        (t as unknown as { search: unknown }).search = async (_q: string, ty: string) => ({
+            entries: ty === 'book' ? BOOKS : ty === 'work' ? WORKS.slice(0, 1) : [], total: ty === 'book' ? 1 : ty === 'work' ? 1 : 0, page: 1, pageSize: 50,
+        });
+        render(<IndexBrowser transport={t} hideModeIndicator initialQuery="史記" filtersEnabled resultTab="work" />);
+        const table = await screen.findByRole('table');
+        expect(within(table).getByText('刻本')).toBeTruthy();
+        expect(within(table).getAllByText('刊刻').length).toBeGreaterThan(0);
+        expect(within(table).getAllByText(/成書|成书/).length).toBeGreaterThan(0);
     });
 });

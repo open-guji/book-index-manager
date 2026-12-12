@@ -76,7 +76,11 @@ export const SearchResultsTable: React.FC<SearchResultsTableProps> = ({ entries,
                         // 老索引（还没有 has_site_text／has_ext_text 字段）：回落成原来的「文本」
                         else if (e.has_site_text === undefined && e.has_ext_text === undefined && (e.has_text || e.has_collated)) tags.push({ label: v.tagText, cls: '' });
                         if (e.loss_status === 'lost') tags.push({ label: v.tagLost, cls: 'bim-sr-tag--lost' });
-                        const sub = [who, eraText, cls].filter(Boolean).join(' · ');
+                        // 版本信息：书（Book）在题名下带「版本 · 刊刻年代」，不用点进去就能分辨不同的本子；
+                        // 年代列的含义随类型变：作品＝成书（撰人朝代），书＝刊刻
+                        const edition = e.type === 'book' && e.edition ? convert(e.edition) : '';
+                        const eraKind = e.type === 'book' ? v.eraBook : e.type === 'work' ? v.eraWork : '';
+                        const sub = [who, eraText && eraKind ? `${eraKind}${eraText}` : eraText, cls].filter(Boolean).join(' · ');
                         return (
                             <tr key={e.id}>
                                 <td className="bim-sr-c-title">
@@ -87,11 +91,12 @@ export const SearchResultsTable: React.FC<SearchResultsTableProps> = ({ entries,
                                         </a>
                                         {measure && <span className="bim-sr-measure">{measure}</span>}
                                     </div>
+                                    {edition && <span className="bim-sr-edition">{edition}</span>}
                                     {sub && <span className="bim-sr-sub">{sub}</span>}
                                 </td>
                                 <td className="bim-sr-c-type"><TypeMark type={e.type} size={6} /> {typeName(e.type)}</td>
                                 <td className="bim-sr-c-who">{who || '—'}</td>
-                                <td className="bim-sr-c-era">{eraText || '—'}</td>
+                                <td className="bim-sr-c-era">{eraText ? <>{eraKind && <small className="bim-sr-era-kind">{eraKind}</small>}{eraText}</> : '—'}</td>
                                 <td className="bim-sr-c-cls">{cls || '—'}</td>
                                 <td className="bim-sr-c-res">
                                     {tags.map(g => <span key={g.label} className={`bim-sr-tag ${g.cls}`}>{convert(g.label)}</span>)}
