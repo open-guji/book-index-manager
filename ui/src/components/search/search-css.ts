@@ -60,6 +60,8 @@ export const SEARCH_V4_CSS = `
 .bim-sr-table .bim-sr-sub { display: none; }
 .bim-sr-tl { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .bim-sr-tl a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bim-sr-table .bim-sr-edition { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: ${bim('meta-fg')}; }
+.bim-sr-table .bim-sr-era-kind { display: block; font-size: 11px; color: ${bim('aux-fg')}; }
 .bim-sr-table .bim-sr-measure { flex: none; font-size: 11.5px; font-weight: 400; color: ${bim('aux-fg')}; }
 .bim-sr-c-type { display: table-cell; }
 .bim-sr-c-res { text-align: right; }

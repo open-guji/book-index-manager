@@ -150,6 +150,8 @@ export interface CoreMessages {
         searchTitle: string;
         /** 结果页签：「全部」与页签组的无障碍名称 */
         allTab: string;
+        /** 作品与版本合并后的页签名 */
+        catalogTab: string;
         resultTabs: string;
         searchSubtitle: string;
         searchBookName: string;
@@ -182,6 +184,9 @@ export interface CoreMessages {
         colType: string;
         colAuthor: string;
         colEra: string;
+        /** 年代列的含义：作品＝成书（撰人朝代），版本＝刊刻 */
+        eraWork: string;
+        eraBook: string;
         colClass: string;
         colResource: string;
         tagImage: string;
