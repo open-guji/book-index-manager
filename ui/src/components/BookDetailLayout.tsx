@@ -44,6 +44,7 @@ import {
     type RenderLink, type CrumbItem,
 } from './detail/primitives';
 import { ReadButton, type RailLink } from './detail/layout';
+import { CardEditContext, type CardEditApi } from './detail/cardEdit';
 import { WorkPage } from './detail/WorkPage';
 import { BookPage } from './detail/BookPage';
 import { CollectionPage } from './detail/CollectionPage';
@@ -158,6 +159,11 @@ export interface BookDetailLayoutProps {
     // ── tab 扩展 ──
     /** 注入额外 tab（如 kyg 的「数字化」） */
     extraTabs?: ExtraTab[];
+    /**
+     * 提要卡原位编辑的扩展点（宿主实现，见 detail/cardEdit.tsx）。不传：提要卡与以前完全一样。
+     * 传了：卡里带字段引用的值（书名、责任者、朝代、卷册、简介等）交给 `renderField`，宿主可原地换成输入控件。
+     */
+    cardEdit?: CardEditApi;
 
     // ── 内置反馈 tab ──
     showFeedbackTab?: boolean;
@@ -231,6 +237,7 @@ export const BookDetailLayout: React.FC<BookDetailLayoutProps> = ({
     readLink,
     railTop,
     extraTabs = [],
+    cardEdit,
     showFeedbackTab = true,
     feedbackApiUrl,
     height,
@@ -664,7 +671,10 @@ export const BookDetailLayout: React.FC<BookDetailLayoutProps> = ({
             || extraKeys.has(item.key))
         .map(item => ({ key: item.key, label: item.label, onClick: () => onTabChange(item.key) }));
 
-    const renderBasic = (): React.ReactNode => {
+    const renderBasic = (): React.ReactNode => (
+        <CardEditContext.Provider value={cardEdit ?? null}>{renderBasicInner()}</CardEditContext.Provider>
+    );
+    const renderBasicInner = (): React.ReactNode => {
         if (!detail) return null;
         if (detail.type === 'work') {
             return (

@@ -254,6 +254,8 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({
         <SummaryCard
             kind={t('collectionPage.kind')}
             title={convert(data.title)}
+            titleEdit={{ field: 'title', value: data.title }}
+            bylineEdit={{ field: 'authors', value: data.authors }}
             byline={<AuthorByline authors={data.authors} onNavigate={onNavigate} renderLink={renderLink} />}
             meta={<MetaLine items={[
                 data.subtype === 'work_collection' ? t('collectionPage.workCollection') : '',

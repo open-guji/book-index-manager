@@ -17,6 +17,7 @@ import React, { useState } from 'react';
 import { useI18n } from '../../i18n';
 import type { MessageKey } from '../../i18n';
 import { bim } from '../../styles/tokens';
+import { editable, useCardEdit, type CardEditRef } from './cardEdit';
 
 /** 左栏宽 */
 export const RAIL_WIDTH = 216;
@@ -786,6 +787,8 @@ export interface CardFact {
     label: string;
     value: React.ReactNode;
     title?: string;
+    /** 原位编辑：这一行对应的字段（见 cardEdit.tsx）；没有 edit 的行编辑模式下也不可改 */
+    edit?: CardEditRef;
 }
 
 /**
@@ -794,7 +797,13 @@ export interface CardFact {
  */
 export function SummaryCard({
     kind, title, subtitle, byline, meta, description, clampDescription, facts, stats, readAction, secondaryAction, children, foot,
+    titleEdit, subtitleEdit, bylineEdit, descriptionEdit,
 }: {
+    /** 原位编辑引用（见 cardEdit.tsx）；宿主没提供 cardEdit 时都不起作用 */
+    titleEdit?: CardEditRef;
+    subtitleEdit?: CardEditRef;
+    bylineEdit?: CardEditRef;
+    descriptionEdit?: CardEditRef;
     /** 标题上方的类型小字（版本 / 叢編 / 人物） */
     kind?: string;
     title: React.ReactNode;
@@ -820,27 +829,30 @@ export function SummaryCard({
     foot?: React.ReactNode;
 }) {
     const { t, convert } = useI18n();
-    const shownFacts = (facts || []).filter(f => f.value != null && f.value !== '');
+    const ce = useCardEdit();
+    const editing = !!ce?.active;
+    const shownFacts = (facts || []).filter(f => (f.value != null && f.value !== '') || (editing && f.edit));
     const shownStats = (stats || []).filter(x => x.value != null && x.value !== '' && x.value !== 0);
     const [descOpen, setDescOpen] = useState(false);
     const clamped = !!clampDescription && !descOpen;
     return (
         <div className="bim-d-card">
+            {ce?.toolbar && <div className="bim-d-ui" style={{ display: 'flex', justifyContent: 'flex-end', margin: '-4px 0 8px', fontSize: 13 }}>{ce.toolbar}</div>}
             {kind && <div className="bim-d-card-kind bim-d-ui">{convert(kind)}</div>}
             {/* 长标题（版本名「欽定四庫全書·文淵閣本」之类）降一级字号，免得折成三行 */}
-            <h1 className={typeof title === 'string' && [...title].length > 7 ? 'bim-d-card-long' : undefined}>{title}</h1>
-            {subtitle && <div className="bim-d-card-sub">{subtitle}</div>}
-            {byline && <p className="bim-d-card-byline" style={{ marginBottom: 0 }}>{byline}</p>}
+            <h1 className={typeof title === 'string' && [...title].length > 7 ? 'bim-d-card-long' : undefined}>{editable(ce, titleEdit, title)}</h1>
+            {(subtitle || (editing && subtitleEdit)) && <div className="bim-d-card-sub">{editable(ce, subtitleEdit, subtitle)}</div>}
+            {(byline || (editing && bylineEdit)) && <p className="bim-d-card-byline" style={{ marginBottom: 0 }}>{editable(ce, bylineEdit, byline)}</p>}
             {meta && <div className="bim-d-card-cls bim-d-ui">{meta}</div>}
-            {description && (
+            {(description || (editing && descriptionEdit)) && (
                 <div
                     className={clamped ? 'bim-d-card-desc bim-d-clamp' : 'bim-d-card-desc'}
                     style={clamped ? { ['--detail-clamp' as string]: clampDescription } as React.CSSProperties : undefined}
                 >
-                    {description}
+                    {editable(ce, descriptionEdit, description)}
                 </div>
             )}
-            {description && !!clampDescription && (
+            {description && !!clampDescription && !editing && (
                 <button type="button" className="bim-d-card-toggle bim-d-ui" aria-expanded={descOpen}
                     onClick={() => setDescOpen(v => !v)}>
                     {descOpen ? t('action.collapse') : t('action.expand')}
@@ -856,7 +868,7 @@ export function SummaryCard({
                     {shownFacts.map((f, i) => (
                         <React.Fragment key={i}>
                             <dt>{convert(f.label)}</dt>
-                            <dd title={f.title}>{f.value}</dd>
+                            <dd title={f.title}>{editable(ce, f.edit, f.value === '' || f.value == null ? '—' : f.value)}</dd>
                         </React.Fragment>
                     ))}
                 </dl>

@@ -296,3 +296,6 @@ export type { ThemeName, LayoutName } from './theme';
 export type { LocaleToggleProps } from './components/LocaleToggle';
 export { RepoSourceLink } from './components/common/RepoSourceLink';
 export type { RepoSourceLinkProps } from './components/common/RepoSourceLink';
+
+export { CardEditContext, useCardEdit } from './components/detail';
+export type { CardEditApi, CardEditRef } from './components/detail';

@@ -29,6 +29,8 @@ export {
     DetailGrid, Sec, MetaLine, TabFilter, CheckFilter, MoreLink, SummaryCard, ReadButton, SideList, CardFoot,
 } from './components/detail';
 export type { RailNavItem, CardFact } from './components/detail';
+export { CardEditContext, useCardEdit } from './components/detail';
+export type { CardEditApi, CardEditRef } from './components/detail';
 export * from './components/catalog';
 export * from './components/read-home';
 export * from './components/meta-home';
