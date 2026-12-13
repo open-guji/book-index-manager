@@ -63,6 +63,28 @@ export const SEARCH_V4_CSS = `
 .bim-sr-table .bim-sr-edition { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: ${bim('meta-fg')}; }
 .bim-sr-table .bim-sr-era-kind { display: block; font-size: 11px; color: ${bim('aux-fg')}; }
 .bim-sr-table .bim-sr-measure { flex: none; font-size: 11.5px; font-weight: 400; color: ${bim('aux-fg')}; }
+/* 书目分组：版本缩进在作品下面，左边一条细竖线连到作品 */
+.bim-sr-table tr.bim-sr-ver td { border-bottom: 0; padding-top: 3px; padding-bottom: 3px; }
+.bim-sr-table tr.bim-sr-ver td.bim-sr-c-title { position: relative; padding-left: 30px; font-size: 13px; font-weight: 400; }
+.bim-sr-table tr.bim-sr-ver td.bim-sr-c-title::before { content: ""; position: absolute; left: 16px; top: 0; bottom: 0; border-left: 1px solid ${bim('rule')}; }
+.bim-sr-table tr.bim-sr-ver td.bim-sr-c-title::after { content: ""; position: absolute; left: 16px; top: 50%; width: 9px; border-top: 1px solid ${bim('rule')}; }
+.bim-sr-table tr.bim-sr-ver--last td.bim-sr-c-title::before { bottom: 50%; }
+.bim-sr-table tr.bim-sr-ver .bim-sr-holder { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: ${bim('aux-fg')}; }
+.bim-sr-table tr.bim-sr-ver-more td { padding: 2px 12px 8px 30px; }
+.bim-sr-table tr.bim-sr-head:has(+ tr.bim-sr-ver) td, .bim-sr-table tr.bim-sr-head:has(+ tr.bim-sr-ver-more) td { border-bottom: 0; }
+.bim-sr-table tr.bim-sr-ver:has(+ tr.bim-sr-head) td, .bim-sr-table tr.bim-sr-ver-more:has(+ tr.bim-sr-head) td, .bim-sr-table tr.bim-sr-ver--last td { border-bottom: 1px solid ${bim('rule')}; }
+.bim-sr-table tr.bim-sr-ver:not(.bim-sr-ver--last) td { border-bottom: 0; }
+.bim-sr-more { padding: 2px 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12.5px; color: ${bim('accent')}; }
+.bim-sr-more:disabled { opacity: .6; cursor: default; }
+.bim-sr-more-err { margin-left: 10px; font-size: 12px; color: ${bim('aux-fg')}; }
+.bim-sc--group { gap: 2px; }
+.bim-sc--group .bim-sc-t { text-decoration: none; color: ${bim('ink')}; }
+.bim-sc--group .bim-sc-t:hover { color: ${bim('accent')}; }
+.bim-scv { list-style: none; margin: 8px 0 2px 4px; padding: 0 0 0 12px; border-left: 1px solid ${bim('rule')}; }
+.bim-scv li { padding: 4px 0; font-size: 13px; }
+.bim-scv li a { color: ${bim('ink')}; text-decoration: none; }
+.bim-scv li a:hover { color: ${bim('accent')}; text-decoration: underline; text-underline-offset: 3px; }
+.bim-scv-s { display: block; font-size: 12px; color: ${bim('meta-fg')}; }
 .bim-sr-c-type { display: table-cell; }
 .bim-sr-c-res { text-align: right; }
 .bim-sr-tag { display: inline-block; margin-left: 4px; padding: 0 6px; font-size: 10.5px; line-height: 18px; white-space: nowrap; background: ${bim('zebra-bg')}; color: ${bim('quiet-fg')}; }
@@ -100,6 +122,13 @@ export const SEARCH_V4_CSS = `
   .bim-sr-table .bim-sr-sub { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: ${bim('meta-fg')}; }
   .bim-sr-table td.bim-sr-c-res { text-align: left; padding-bottom: 2px; }
   .bim-sr-table td.bim-sr-c-res:empty { display: none; }
+  .bim-sr-table tr.bim-sr-ver { padding: 3px 0; border-bottom: 0; }
+  .bim-sr-table tr.bim-sr-ver--last { padding-bottom: 8px; border-bottom: 1px solid ${bim('rule')}; }
+  .bim-sr-table tr.bim-sr-head:has(+ tr.bim-sr-ver), .bim-sr-table tr.bim-sr-head:has(+ tr.bim-sr-ver-more) { border-bottom: 0; padding-bottom: 2px; }
+  .bim-sr-table tr.bim-sr-ver .bim-sr-holder { display: none; }
+  .bim-sr-table tr.bim-sr-ver-more { padding: 0 0 8px; border-bottom: 1px solid ${bim('rule')}; }
+  .bim-sr-table tr.bim-sr-ver td.bim-sr-c-title { padding-left: 30px; }
+  .bim-sr-table tr.bim-sr-ver-more td { padding-left: 30px; }
 }
 @media ${COARSE} {
   .bim-sr-chip { min-height: 36px; }

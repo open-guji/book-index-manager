@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { GroupedSearchResult, IndexEntry, IndexType } from '../../types';
+import type { CatalogGroup, GroupedSearchResult, IndexEntry, IndexType } from '../../types';
 import type { IndexStorage } from '../../storage/types';
 import { useConvert, useT, formatTemplate } from '../../i18n';
 import {
@@ -9,6 +9,7 @@ import {
 import { SearchFiltersPanel } from './SearchFiltersPanel';
 import { SearchResultsTable } from './SearchResultsTable';
 import { SearchCardGrid } from './SearchCardGrid';
+import { SearchCatalogCards, SearchCatalogTable } from './SearchCatalog';
 import { ResultPager, clampPage } from './ResultPager';
 import { SEARCH_V4_CSS } from './search-css';
 import { TypeMark } from '../common/TypeMark';
@@ -21,7 +22,7 @@ const ALL_TAB_LIMIT = 5;
 /** Meili 默认只翻到前 1000 条（代理 MAX_OFFSET），页码封顶 */
 const MAX_HITS = 1000;
 /** 书目页签是作品＋版本两类各封顶 1000，翻页上限随之翻倍 */
-const hitCap = (ty: ResultTab) => ty === 'work' ? MAX_HITS * 2 : MAX_HITS;
+const hitCap = (ty: ResultTab, catalog = false) => ty === 'work' && !catalog ? MAX_HITS * 2 : MAX_HITS;
 
 /**
  * 命中数：到了上限（Meili pagination.maxTotalHits，默认 1000）的写「1,000+」——
@@ -187,9 +188,13 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
         const el = mainRef.current;
         if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView?.({ block: 'start', behavior: 'instant' });
     }, [onPageChange]);
+    /** 存储层会按作品折叠版本（searchCatalog）：书目页签与「全部」里的作品／版本走它 */
+    const catalog = !!transport.searchCatalog;
     const [all, setAll] = useState<GroupedSearchResult | null>(null);
-    /** 某一类的结果；key 记它属于哪一类，对不上（切了页签、新结果还没到）就不显示 */
-    const [typed, setTyped] = useState<{ key: string; entries: IndexEntry[]; total: number } | null>(null);
+    /** 「全部」里的书目组（前几组）与书目总数；不折叠时为 null */
+    const [catAll, setCatAll] = useState<{ groups: CatalogGroup[]; total: number } | null>(null);
+    /** 某一类的结果；key 记它属于哪一类，对不上（切了页签、新结果还没到）就不显示；书目页签另带 groups */
+    const [typed, setTyped] = useState<{ key: string; entries: IndexEntry[]; total: number; groups?: CatalogGroup[] } | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
@@ -218,7 +223,16 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
         (async () => {
             try {
                 let res: GroupedSearchResult;
-                if (transport.searchAll) {
+                let cat: { groups: CatalogGroup[]; total: number } | null = null;
+                if (transport.searchCatalog) {
+                    // 书目（作品＋版本）单独按作品分组取，其余（丛编、人物）仍走 searchAll
+                    const [r, c] = await Promise.all([
+                        transport.searchAll ? transport.searchAll(query, ALL_TAB_LIMIT, filters) : Promise.resolve(null),
+                        transport.searchCatalog(query, { page: 1, pageSize: ALL_TAB_LIMIT, filters }),
+                    ]);
+                    cat = c;
+                    res = r ?? { works: [], books: [], collections: [], entities: [], totalWorks: 0, totalBooks: 0, totalCollections: 0, totalEntities: 0 };
+                } else if (transport.searchAll) {
                     res = await transport.searchAll(query, ALL_TAB_LIMIT, filters);
                 } else {
                     const types: IndexType[] = ['work', 'book', 'collection', 'entity'];
@@ -228,9 +242,9 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
                         totalWorks: rs[0].total, totalBooks: rs[1].total, totalCollections: rs[2].total, totalEntities: rs[3].total,
                     };
                 }
-                if (!cancelled) setAll(res);
+                if (!cancelled) { setAll(res); setCatAll(cat); }
             } catch (err) {
-                if (!cancelled) { setError(err instanceof Error ? err.message : String(err)); setAll(null); }
+                if (!cancelled) { setError(err instanceof Error ? err.message : String(err)); setAll(null); setCatAll(null); }
             } finally {
                 if (!cancelled) setBusy(false);
             }
@@ -248,6 +262,11 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
         setBusy(true);
         (async () => {
             try {
+                if (activeType === 'work' && transport.searchCatalog) {
+                    const c = await transport.searchCatalog(query, { page, pageSize: RESULT_PAGE_SIZE, filters });
+                    if (!cancelled) setTyped({ key: typedKey, entries: c.groups.flatMap(g => g.work ?? g.versions.slice(0, 1)), total: c.total, groups: c.groups });
+                    return;
+                }
                 const r = activeType === 'work'
                     ? await searchCatalogPage(transport, query, page, RESULT_PAGE_SIZE, filters)
                     : await transport.search(query, activeType, { page, pageSize: RESULT_PAGE_SIZE, filters });
@@ -268,15 +287,17 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
 
     useEffect(() => {
         if (activeType === 'all' || !current || busy) return;
-        const capped = Math.min(current.total, hitCap(activeType));
+        const capped = Math.min(current.total, hitCap(activeType, catalog));
         const target = clampPage(page, capped, RESULT_PAGE_SIZE);
         if (current.entries.length === 0 && capped > 0 && target !== page) { setPage(target); onPageChange?.(target); }
     }, [activeType, current, busy, page]);
 
-    const tabs = useMemo(() => TAB_ORDER.filter(ty => totals(all, ty) > 0), [all]);
-    const sum = tabs.reduce((n, ty) => n + totals(all, ty), 0);
+    // 页签条数：折叠时书目＝按作品算的总数（作品＋只有版本命中的作品），否则作品＋版本
+    const tabTotal = useCallback((ty: IndexType) => (catalog && ty === 'work' ? (catAll?.total ?? 0) : totals(all, ty)), [all, catAll, catalog]);
+    const tabs = useMemo(() => TAB_ORDER.filter(ty => tabTotal(ty) > 0), [tabTotal]);
+    const sum = tabs.reduce((n, ty) => n + tabTotal(ty), 0);
     // 有一类封顶，加起来也只是下限
-    const sumLabel = tabs.some(ty => totals(all, ty) >= MAX_HITS) ? `${sum.toLocaleString()}+` : sum.toLocaleString();
+    const sumLabel = tabs.some(ty => tabTotal(ty) >= MAX_HITS) ? `${sum.toLocaleString()}+` : sum.toLocaleString();
     const empty = !busy && !error && all !== null && sum === 0;
 
     const choose = useCallback((ty: ResultTab) => {
@@ -307,7 +328,13 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
         ? <SearchResultsTable entries={entries} {...commonProps} />
         : <SearchCardGrid entries={entries} {...commonProps} />;
 
-    const allTabEntries = ALL_ORDER.flatMap(ty => rawEntries(all, ty));
+    // 折叠时「全部」里书目走分组，表格里其余类（丛编、人物）接在后面
+    const allTabEntries = ALL_ORDER.filter(ty => !(catalog && (ty === 'work' || ty === 'book'))).flatMap(ty => rawEntries(all, ty));
+    const loadVersions = transport.loadVersions ? (id: string, q: string) => transport.loadVersions!(id, q) : undefined;
+    const catalogProps = { ...commonProps, loadVersions };
+    const renderCatalog = (groups: CatalogGroup[], hideHead = false) => view === 'table'
+        ? <SearchCatalogTable groups={groups} hideHead={hideHead} {...catalogProps} />
+        : <SearchCatalogCards groups={groups} {...catalogProps} />;
 
     return (
         <div className="bim-sr-layout" data-nofilters={supported ? undefined : 'true'}>
@@ -322,7 +349,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
                         </TabButton>
                         {tabs.map(ty => (
                             <TabButton key={ty} on={activeType === ty} onClick={() => choose(ty)}>
-                                {tabName(ty)} <small>{formatHitCount(totals(all, ty))}</small>
+                                {tabName(ty)} <small>{formatHitCount(tabTotal(ty))}</small>
                             </TabButton>
                         ))}
                     </div>
@@ -376,7 +403,8 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
                     view === 'table'
                         ? (
                             <>
-                                <SearchResultsTable entries={allTabEntries} {...commonProps} />
+                                {catalog && catAll && catAll.groups.length > 0 && renderCatalog(catAll.groups)}
+                                {allTabEntries.length > 0 && <SearchResultsTable entries={allTabEntries} hideHead={catalog && !!catAll && catAll.groups.length > 0} {...commonProps} />}
                                 <p className="bim-sr-note" style={{ marginTop: 10 }}>{convert(v.limitedNote)}</p>
                             </>
                         )
@@ -387,15 +415,17 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
                                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
                                             <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, letterSpacing: '.1em', display: 'flex', alignItems: 'center', gap: 8 }}>
                                                 <TypeMark type={ty} size={8} />{tabName(ty)}
-                                                <span style={{ fontSize: 12.5, fontWeight: 400, color: bim('meta-fg') }}>{formatHitCount(totals(all, ty))} {t.unit.items}</span>
+                                                <span style={{ fontSize: 12.5, fontWeight: 400, color: bim('meta-fg') }}>{formatHitCount(tabTotal(ty))} {t.unit.items}</span>
                                             </h2>
-                                            {totals(all, ty) > entriesOf(all, ty).length && (
+                                            {tabTotal(ty) > (catalog && ty === 'work' ? (catAll?.groups.length ?? 0) : entriesOf(all, ty).length) && (
                                                 <button type="button" className="bim-sr-clear" style={{ textDecoration: 'none' }} onClick={() => choose(ty)}>
                                                     {t.action.viewAll}
                                                 </button>
                                             )}
                                         </div>
-                                        <SearchCardGrid entries={entriesOf(all, ty)} {...commonProps} />
+                                        {catalog && ty === 'work' && catAll
+                                            ? <SearchCatalogCards groups={catAll.groups} {...catalogProps} />
+                                            : <SearchCardGrid entries={entriesOf(all, ty)} {...commonProps} />}
                                     </section>
                                 ))}
                             </>
@@ -408,8 +438,8 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
                 )}
                 {!error && activeType !== 'all' && current && current.entries.length > 0 && (
                     <>
-                        {renderList(current.entries)}
-                        <ResultPager page={page} pageSize={RESULT_PAGE_SIZE} total={Math.min(current.total, hitCap(activeType))} totalLabel={formatHitCount(current.total)} onPage={goPage} />
+                        {current.groups ? renderCatalog(current.groups) : renderList(current.entries)}
+                        <ResultPager page={page} pageSize={RESULT_PAGE_SIZE} total={Math.min(current.total, hitCap(activeType, catalog))} totalLabel={formatHitCount(current.total)} onPage={goPage} />
                     </>
                 )}
                 {/* 这一类这一页没有条目（页码过期／越界、或与「全部」的总数对不上）：给空状态，不留白 */}

@@ -188,6 +188,12 @@ export interface IndexEntry {
     attached_texts?: string[];
     /** 版本 */
     edition?: string;
+    /** 馆藏（Book；多处用分号隔开，搜索结果里缩略显示） */
+    holder?: string;
+    /** 所属作品 id（Book；搜索结果按作品折叠版本时用） */
+    work_id?: string;
+    /** 搜索结果里的版本：版本说明或馆藏自己命中了查询词 */
+    hit?: boolean;
     /** 卷数 */
     juan_count?: number;
     /**
@@ -249,6 +255,23 @@ export interface PageResult<T> {
 }
 
 /** 统一搜索结果（按类型分组） */
+/**
+ * 书目搜索的一组：作品＋它的前几个版本（2026-12，按作品折叠版本）。
+ * work 为 null＝没有作品页的独立版本，versions.entries[0] 就是它本身。
+ */
+export interface CatalogGroup {
+    work: IndexEntry | null;
+    /** 版本总数（可能多于 entries.length，其余点开时再取） */
+    versionTotal: number;
+    versions: IndexEntry[];
+}
+
+/** 书目搜索的一页：按作品分组，total＝作品数（含只有版本命中的作品） */
+export interface CatalogPage {
+    groups: CatalogGroup[];
+    total: number;
+}
+
 export interface GroupedSearchResult {
     works: IndexEntry[];
     books: IndexEntry[];

@@ -187,6 +187,11 @@ export interface CoreMessages {
         /** 年代列的含义：作品＝成书（撰人朝代），版本＝刊刻 */
         eraWork: string;
         eraBook: string;
+        /** 折叠的版本：展开其余 N 个／收起／N 个版本（作品行旁）／取版本失败 */
+        moreVersions: string;
+        lessVersions: string;
+        versionCount: string;
+        versionsFailed: string;
         colClass: string;
         colResource: string;
         tagImage: string;

@@ -9,6 +9,8 @@ export type {
     IndexEntry,
     PageResult,
     GroupedSearchResult,
+    CatalogGroup,
+    CatalogPage,
     LoadOptions,
     DownloadStatus,
     DownloadProgress,
