@@ -7,7 +7,7 @@ import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-li
 import { IndexBrowser } from '../../src/components/IndexBrowser';
 import { shortHolder } from '../../src/components/search/SearchCatalog';
 import type { IndexStorage } from '../../src/storage/types';
-import type { CatalogGroup, IndexEntry } from '../../src/types';
+import type { SearchCatalogGroup, IndexEntry } from '../../src/types';
 
 beforeEach(() => { try { window.localStorage.clear(); } catch { /* ignore */ } });
 afterEach(() => { cleanup(); });
@@ -22,7 +22,7 @@ const FRONT = [
 ];
 const ALL_V = [...FRONT, V('b4', '明嘉靖刻本', { era: '明' }), V('b5', '清同治金陵書局刻本', { era: '清' })];
 const ORPHAN = mk('b6', 'book', '史記評林', { edition: '明萬曆刻本', era: '明', work_id: 'b6' });
-const GROUPS: CatalogGroup[] = [
+const GROUPS: SearchCatalogGroup[] = [
     { work: W1, versionTotal: 5, versions: FRONT },
     { work: mk('w2', 'work', '史記鈔', { author: '茅坤', dynasty: '明' }), versionTotal: 0, versions: [] },
     { work: null, versionTotal: 1, versions: [ORPHAN] },

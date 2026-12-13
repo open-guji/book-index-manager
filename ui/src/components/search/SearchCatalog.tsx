@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import type { CatalogGroup, IndexEntry, IndexType } from '../../types';
+import type { SearchCatalogGroup, IndexEntry, IndexType } from '../../types';
 import { useConvert, useT, formatTemplate } from '../../i18n';
 import { useBidUrl } from '../../core/bid-url';
 import { Highlighted, SearchResultsTable } from './SearchResultsTable';
@@ -31,10 +31,10 @@ function versionTags(e: IndexEntry, v: ReturnType<typeof useT>['searchV4']): { l
 }
 
 /** 一个组的稳定 key：作品 id，独立版本用它自己的 id */
-const groupKey = (g: CatalogGroup) => g.work?.id ?? g.versions[0]?.id ?? '';
+const groupKey = (g: SearchCatalogGroup) => g.work?.id ?? g.versions[0]?.id ?? '';
 
 interface CatalogProps {
-    groups: CatalogGroup[];
+    groups: SearchCatalogGroup[];
     query?: string;
     onEntryLinkClick: (entry: IndexEntry, e: React.MouseEvent<HTMLAnchorElement>) => void;
     typeName: (type: IndexType) => string;
@@ -61,14 +61,14 @@ function useExpanded(loadVersions: CatalogProps['loadVersions'], query: string) 
 }
 
 /** 某组当前要列的版本：点开后用全部版本，否则用带来的前几个 */
-function shownVersions(g: CatalogGroup, expanded: Expanded): { list: IndexEntry[]; state: 'folded' | 'open' | 'loading' | 'error' } {
+function shownVersions(g: SearchCatalogGroup, expanded: Expanded): { list: IndexEntry[]; state: 'folded' | 'open' | 'loading' | 'error' } {
     const st = g.work ? expanded[g.work.id] : undefined;
     if (Array.isArray(st)) return { list: st, state: 'open' };
     return { list: g.versions, state: st === 'loading' ? 'loading' : st === 'error' ? 'error' : 'folded' };
 }
 
 function MoreToggle({ g, state, shown, onExpand, onCollapse }: {
-    g: CatalogGroup; state: 'folded' | 'open' | 'loading' | 'error'; shown: number; onExpand: () => void; onCollapse: () => void;
+    g: SearchCatalogGroup; state: 'folded' | 'open' | 'loading' | 'error'; shown: number; onExpand: () => void; onCollapse: () => void;
 }) {
     const t = useT();
     const { convert } = useConvert();
