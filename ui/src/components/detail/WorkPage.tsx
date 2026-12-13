@@ -16,6 +16,7 @@ import type {
     DerivedContentsItem,
 } from '../../types';
 import type { IndexStorage } from '../../storage/types';
+import { useCardEdit } from './cardEdit';
 import { useI18n } from '../../i18n';
 import { mapLimit, DETAIL_FETCH_CONCURRENCY } from '../../core/map-limit';
 import { MarkdownText } from '../common/MarkdownText';
@@ -236,22 +237,25 @@ export const WorkPage: React.FC<WorkPageProps> = ({
     const emendated = data.emendated_by || [];
 
     // ── 提要卡 ──
+    const editing = !!useCardEdit()?.active;
     const facts: CardFact[] = useMemo(() => {
         const out: CardFact[] = [];
         const dynasty = data.authors?.[0]?.dynasty;
-        if (dynasty) out.push({ label: t('workPage.fact.written'), value: convert(dynasty) });
+        const dynastyRaw = (data as { dynasty?: string }).dynasty ?? dynasty;
+        if (dynasty || editing) out.push({ label: t('workPage.fact.written'), value: dynasty ? convert(dynasty) : '', edit: { field: 'dynasty', value: dynastyRaw } });
 
         const measure = measureText(data, m.unit.juan);
-        if (measure) {
+        if (measure || editing) {
             const desc = data.juan_count?.description
                 ?? data.measures?.find(x => x?.unit === '卷' && x.note)?.note;
             out.push({
                 label: t('workPage.fact.measure'),
-                value: <>{convert(measure)}{desc && desc !== measure
-                    ? <span className="bim-d-meta">（{convert(desc)}）</span> : null}</>,
+                value: measure ? <>{convert(measure)}{desc && desc !== measure
+                    ? <span className="bim-d-meta">（{convert(desc)}）</span> : null}</> : '',
+                edit: { field: 'measures', value: data.measures },
             });
         }
-        if (data.loss_status) out.push({ label: t('workPage.fact.loss'), value: convert(lossStatusLabel(data.loss_status, t)) });
+        if (data.loss_status || editing) out.push({ label: t('workPage.fact.loss'), value: data.loss_status ? convert(lossStatusLabel(data.loss_status, t)) : '', edit: { field: 'loss_status', value: data.loss_status } });
         if (data.authenticity === 'forged') {
             out.push({
                 label: t('workPage.fact.authenticity'), value: convert(t('workPage.fact.forged')),
@@ -279,12 +283,12 @@ export const WorkPage: React.FC<WorkPageProps> = ({
         if (emendated.length) out.push({ label: t('workPage.fact.emendation'), value: t('workPage.emendationCount', { n: emendated.length }) });
 
         const aliases = flatten(data.additional_titles);
-        if (aliases.length) out.push({ label: t('workPage.fact.alias'), value: aliases.map(convert).join('、') });
+        if (aliases.length || editing) out.push({ label: t('workPage.fact.alias'), value: aliases.map(convert).join('、'), edit: { field: 'additional_titles', value: data.additional_titles } });
         const appendixWorks = (data.additional_works || []).map(w =>
             convert(w.book_title) + (w.n_juan != null ? ` ${w.n_juan}${m.unit.juan}` : ''));
         if (appendixWorks.length) out.push({ label: t('workPage.fact.appendix'), value: appendixWorks.join('、') });
         return out;
-    }, [data, convert, t, m, resolving, table.allRows, emendated.length]);
+    }, [data, convert, t, m, resolving, table.allRows, emendated.length, editing]);
 
     const editions = data._edition_count ?? versionIds.length;
     const stats = [
@@ -305,6 +309,9 @@ export const WorkPage: React.FC<WorkPageProps> = ({
     const card = (
         <SummaryCard
             title={convert(data.title)}
+            titleEdit={{ field: 'title', value: data.title }}
+            bylineEdit={{ field: 'authors', value: data.authors }}
+            descriptionEdit={{ field: 'description', value: data.description?.text }}
             byline={<AuthorByline authors={data.authors} onNavigate={onNavigate} renderLink={renderLink} />}
             meta={
                 <MetaLine

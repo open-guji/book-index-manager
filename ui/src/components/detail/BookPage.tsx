@@ -16,6 +16,7 @@ import type {
     CollectionDetailData,
     LineageConfidence,
 } from '../../types';
+import { useCardEdit } from './cardEdit';
 import { getResourceTypes } from '../../types';
 import type { IndexStorage } from '../../storage/types';
 import { useT, useI18n } from '../../i18n';
@@ -234,26 +235,29 @@ export const BookPage: React.FC<BookPageProps> = ({
     };
 
     // ── 提要卡 ──
+    const editing = !!useCardEdit()?.active;
     const facts: CardFact[] = useMemo(() => {
         const out: CardFact[] = [];
         if (data.carrier) out.push({ label: tr('bookPage.fact.carrier'), value: convert(data.carrier) });
-        if (editionType) {
+        if (editionType || editing) {
             out.push({
                 label: tr('bookPage.fact.editionType'),
-                value: convert(editionType),
+                value: editionType ? convert(editionType) : '',
+                edit: { field: 'edition_type', value: data.edition_type },
                 title: data.edition_type ? undefined : tr('bookPage.inferredFromEdition'),
             });
         }
         if (data.publication_info?.details) {
-            out.push({ label: tr('bookPage.fact.publication'), value: convert(data.publication_info.details) });
-        } else if (era.era || era.reign) {
+            out.push({ label: tr('bookPage.fact.publication'), value: convert(data.publication_info.details), edit: { field: 'publication_info', value: data.publication_info } });
+        } else if (era.era || era.reign || editing) {
             out.push({
                 label: tr('bookPage.fact.era'),
                 value: convert([era.era, era.reign].filter(Boolean).join(' ')),
+                edit: { field: 'dating', value: data.dating },
                 title: era.source === 'edition' ? tr('bookPage.inferredFromEdition') : undefined,
             });
         }
-        if (measure) out.push({ label: tr('bookPage.fact.measure'), value: convert(measure) });
+        if (measure || editing) out.push({ label: tr('bookPage.fact.measure'), value: measure ? convert(measure) : '', edit: { field: 'measures', value: data.measures } });
 
         const volumes = (data._collections || []).flatMap(e => normalizeVolumeIndex(e.vol));
         if (volumes.length) {
@@ -335,7 +339,7 @@ export const BookPage: React.FC<BookPageProps> = ({
         if (aliases.length) out.push({ label: tr('bookPage.fact.aliases'), value: aliases.map(convert).join('、') });
         return out;
         // refName 读 lineageRefs
-    }, [data, convert, t, tr, era, editionType, measure, lineageRefs, onNavigate, renderLink]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [data, convert, t, tr, era, editionType, measure, lineageRefs, onNavigate, renderLink, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
     /* 标题：大标题是书名，版本名作副题（也免得长版本名撑成三行） */
     const heading = convert(data.title);
@@ -346,7 +350,11 @@ export const BookPage: React.FC<BookPageProps> = ({
         <SummaryCard
             kind={tr('bookPage.kind')}
             title={heading}
+            titleEdit={{ field: 'title', value: data.title }}
             subtitle={subtitle}
+            subtitleEdit={{ field: 'edition', value: data.edition }}
+            bylineEdit={{ field: 'authors', value: data.authors }}
+            descriptionEdit={{ field: 'description', value: data.description?.text }}
             byline={<AuthorByline authors={data.authors ?? work?.authors} onNavigate={onNavigate} renderLink={renderLink} />}
             meta={(() => {
                 const tags = [

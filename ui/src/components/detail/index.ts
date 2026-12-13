@@ -24,3 +24,6 @@ export {
 } from './layout';
 export type { RailNavItem, CardFact } from './layout';
 export { SealFigure } from './SealFigure';
+
+export { CardEditContext, useCardEdit } from './cardEdit';
+export type { CardEditApi, CardEditRef } from './cardEdit';
