@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CatalogGroup, GroupedSearchResult, IndexEntry, IndexType } from '../../types';
+import type { SearchCatalogGroup, GroupedSearchResult, IndexEntry, IndexType } from '../../types';
 import type { IndexStorage } from '../../storage/types';
 import { useConvert, useT, formatTemplate } from '../../i18n';
 import {
@@ -192,9 +192,9 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
     const catalog = !!transport.searchCatalog;
     const [all, setAll] = useState<GroupedSearchResult | null>(null);
     /** 「全部」里的书目组（前几组）与书目总数；不折叠时为 null */
-    const [catAll, setCatAll] = useState<{ groups: CatalogGroup[]; total: number } | null>(null);
+    const [catAll, setCatAll] = useState<{ groups: SearchCatalogGroup[]; total: number } | null>(null);
     /** 某一类的结果；key 记它属于哪一类，对不上（切了页签、新结果还没到）就不显示；书目页签另带 groups */
-    const [typed, setTyped] = useState<{ key: string; entries: IndexEntry[]; total: number; groups?: CatalogGroup[] } | null>(null);
+    const [typed, setTyped] = useState<{ key: string; entries: IndexEntry[]; total: number; groups?: SearchCatalogGroup[] } | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
@@ -223,7 +223,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
         (async () => {
             try {
                 let res: GroupedSearchResult;
-                let cat: { groups: CatalogGroup[]; total: number } | null = null;
+                let cat: { groups: SearchCatalogGroup[]; total: number } | null = null;
                 if (transport.searchCatalog) {
                     // 书目（作品＋版本）单独按作品分组取，其余（丛编、人物）仍走 searchAll
                     const [r, c] = await Promise.all([
@@ -332,7 +332,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({ transport, query, 
     const allTabEntries = ALL_ORDER.filter(ty => !(catalog && (ty === 'work' || ty === 'book'))).flatMap(ty => rawEntries(all, ty));
     const loadVersions = transport.loadVersions ? (id: string, q: string) => transport.loadVersions!(id, q) : undefined;
     const catalogProps = { ...commonProps, loadVersions };
-    const renderCatalog = (groups: CatalogGroup[], hideHead = false) => view === 'table'
+    const renderCatalog = (groups: SearchCatalogGroup[], hideHead = false) => view === 'table'
         ? <SearchCatalogTable groups={groups} hideHead={hideHead} {...catalogProps} />
         : <SearchCatalogCards groups={groups} {...catalogProps} />;
 

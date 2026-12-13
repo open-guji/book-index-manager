@@ -259,7 +259,7 @@ export interface PageResult<T> {
  * 书目搜索的一组：作品＋它的前几个版本（2026-12，按作品折叠版本）。
  * work 为 null＝没有作品页的独立版本，versions.entries[0] 就是它本身。
  */
-export interface CatalogGroup {
+export interface SearchCatalogGroup {
     work: IndexEntry | null;
     /** 版本总数（可能多于 entries.length，其余点开时再取） */
     versionTotal: number;
@@ -267,8 +267,8 @@ export interface CatalogGroup {
 }
 
 /** 书目搜索的一页：按作品分组，total＝作品数（含只有版本命中的作品） */
-export interface CatalogPage {
-    groups: CatalogGroup[];
+export interface SearchCatalogPage {
+    groups: SearchCatalogGroup[];
     total: number;
 }
 

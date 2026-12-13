@@ -23,7 +23,7 @@ export interface IndexStorage {
      * 书目搜索（作品＋版本合并）：以作品为单位分页，每部作品带前几个版本；
      * 实现了它，搜索页的「书目」页签与「全部」就按作品折叠版本；没有就退回原来的作品、版本分开列。
      */
-    searchCatalog?(query: string, options: { page?: number; pageSize?: number; filters?: import('../core/search-filters').SearchFilters }): Promise<import('../types').CatalogPage>;
+    searchCatalog?(query: string, options: { page?: number; pageSize?: number; filters?: import('../core/search-filters').SearchFilters }): Promise<import('../types').SearchCatalogPage>;
 
     /** 某部作品的全部版本（展开折叠时取）；query 命中的排前面 */
     loadVersions?(workId: string, query: string): Promise<IndexEntry[]>;
