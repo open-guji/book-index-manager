@@ -920,6 +920,8 @@ export const BookDetailLayout: React.FC<BookDetailLayoutProps> = ({
                         breadcrumb={<Breadcrumb items={crumbs} />}
                         actions={
                             <>
+                                {/* 宿主的编辑工具条（cardEdit.toolbar）：与面包屑同一行、靠右 */}
+                                {cardEdit?.toolbar}
                                 {/* 少边框：概览页的繁简切换去掉自带的描边 */}
                                 {!hideHeaderControls && <LocaleToggle style={{ border: 'none', background: 'transparent' }} />}
                                 {!hideHeaderControls && sourceLink && <RepoSourceLink {...sourceLink} />}
