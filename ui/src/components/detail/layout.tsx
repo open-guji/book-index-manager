@@ -837,7 +837,6 @@ export function SummaryCard({
     const clamped = !!clampDescription && !descOpen;
     return (
         <div className="bim-d-card">
-            {ce?.toolbar && <div className="bim-d-ui" style={{ display: 'flex', justifyContent: 'flex-end', margin: '-4px 0 8px', fontSize: 13 }}>{ce.toolbar}</div>}
             {kind && <div className="bim-d-card-kind bim-d-ui">{convert(kind)}</div>}
             {/* 长标题（版本名「欽定四庫全書·文淵閣本」之类）降一级字号，免得折成三行 */}
             <h1 className={typeof title === 'string' && [...title].length > 7 ? 'bim-d-card-long' : undefined}>{editable(ce, titleEdit, title)}</h1>

@@ -18,7 +18,7 @@ export interface CardEditRef {
 export interface CardEditApi {
     /** 编辑模式开着：卡里没有值的字段也会占位出现，方便补充 */
     active: boolean;
-    /** 卡片右上角的工具条（「编辑」按钮等） */
+    /** 页面顶部（面包屑同一行、靠右）的工具条：「编辑」按钮，编辑中是依据输入框、取消、提交 */
     toolbar?: React.ReactNode;
     /** 返回原位显示的内容：编辑模式下可以是输入控件，否则就是 display */
     renderField: (ref: CardEditRef, display: React.ReactNode) => React.ReactNode;
