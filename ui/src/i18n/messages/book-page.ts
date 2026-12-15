@@ -68,6 +68,8 @@ export const bookPage = defineMessages({
         derivatives: '翻刻 · 衍生',
         /** 同卷（同一写卷正背／子号）、綴合（残片拼合）：对称关系，单列一行 */
         scroll: '同卷 · 綴合',
+        sameEdition: '同版：',
+        otherCopy: '另一藏本',
         appendix: '附記',
     },
 }, {
@@ -136,6 +138,8 @@ export const bookPage = defineMessages({
         thisEdition: '本版',
         derivatives: '翻刻 · 衍生',
         scroll: '同卷 · 缀合',
+        sameEdition: '同版：',
+        otherCopy: '另一藏本',
         appendix: '附记',
     },
 });

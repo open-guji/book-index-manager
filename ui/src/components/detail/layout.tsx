@@ -792,7 +792,8 @@ export interface CardFact {
 }
 
 /**
- * 右栏提要卡：标题 → 署名 → 分类等辅助字 → 简介 → 事实表 → 「阅读全文」 → 数据版本等小字。
+ * 右栏提要卡：标题 → 署名 → 分类等辅助字 → 「阅读全文」 → 简介 → 事实表 → 数据版本等小字。
+ * 主按钮放在简介之前：简介长、手机上卡片又在正文之前，按钮放最后会被推到一两屏之外，读者找不到入口。
  * 整页唯一的主按钮就在这里（readAction）。
  */
 export function SummaryCard({
@@ -843,6 +844,8 @@ export function SummaryCard({
             {(subtitle || (editing && subtitleEdit)) && <div className="bim-d-card-sub">{editable(ce, subtitleEdit, subtitle)}</div>}
             {(byline || (editing && bylineEdit)) && <p className="bim-d-card-byline" style={{ marginBottom: 0 }}>{editable(ce, bylineEdit, byline)}</p>}
             {meta && <div className="bim-d-card-cls bim-d-ui">{meta}</div>}
+            {readAction}
+            {secondaryAction}
             {(description || (editing && descriptionEdit)) && (
                 <div
                     className={clamped ? 'bim-d-card-desc bim-d-clamp' : 'bim-d-card-desc'}
@@ -873,8 +876,6 @@ export function SummaryCard({
                 </dl>
             )}
             {children}
-            {readAction}
-            {secondaryAction}
             {foot && <div className="bim-d-card-foot bim-d-ui">{foot}</div>}
         </div>
     );

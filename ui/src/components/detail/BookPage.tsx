@@ -708,7 +708,9 @@ function LineageFlow({ data, heading, yearText, refName, onNavigate, renderLink 
     const allRelated = symmetricRelatedItems(data);
     /** 同卷／綴合：对称关系，不是翻刻衍生，单列一行 */
     const scroll = allRelated.filter(r => ROW_RELATIONS.includes(r.relation));
-    const related = allRelated.filter(r => !ROW_RELATIONS.includes(r.relation));
+    // 「同版」是同一版本的另一份藏本，不是翻刻／衍生：单列在「本版」下面，不混进翻刻衍生那一行
+    const sameEd = allRelated.filter(r => r.relation === '同版');
+    const related = allRelated.filter(r => !ROW_RELATIONS.includes(r.relation) && r.relation !== '同版');
     const hasFlow = derived.length > 0 || allRelated.length > 0;
 
     const conf = (c?: LineageConfidence) => (c && CONFIDENCE_KEYS.has(c)
@@ -756,6 +758,16 @@ function LineageFlow({ data, heading, yearText, refName, onNavigate, renderLink 
                                     </div>
                                 ))}
                             </div>
+                        )}
+                        {sameEd.length > 0 && (
+                            <p className="bim-d-lf-same bim-d-meta" style={{ gridColumn: '1 / -1', margin: '6px 0 0' }}>
+                                {t('bookPage.lineage.sameEdition')}
+                                {sameEd.map((r, i) => (
+                                    <span key={i} title={r.evidence ? convert(r.evidence) : undefined}>
+                                        {i > 0 ? '、' : ''}{link(r.book_id, refName(r.book_id) || t('bookPage.lineage.otherCopy'))}
+                                    </span>
+                                ))}
+                            </p>
                         )}
                     </li>
                     {scroll.length > 0 && (
