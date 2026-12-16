@@ -4,14 +4,14 @@
 import { describe, expect, it } from 'vitest';
 import { filterEntitiesByMode, type EntityKind, type EntitySpan, type ProperNameMode } from '../../src/core/entity-annotations';
 
-const KINDS: EntityKind[] = ['work', 'people', 'place', 'office', 'dynasty', 'reign', 'other'];
+const KINDS: EntityKind[] = ['work', 'people', 'place', 'office', 'collective', 'dynasty', 'reign', 'other'];
 const mk = (kind: EntityKind, i = 0): EntitySpan => ({ key: `e${kind}${i}`, kind, text: kind });
 const ALL = KINDS.map((k) => mk(k));
 
 const EXPECT: Record<ProperNameMode, EntityKind[]> = {
     off: [],
     lite: ['people', 'place', 'dynasty'],
-    full: ['people', 'place', 'dynasty', 'office', 'reign', 'other'],
+    full: ['people', 'place', 'dynasty', 'office', 'collective', 'reign', 'other'],
 };
 
 describe('filterEntitiesByMode', () => {
