@@ -36,7 +36,7 @@
  */
 
 /** 实体类别。`work` 画书名号（波浪线），其余画专名线（直线） */
-export type EntityKind = 'work' | 'people' | 'place' | 'office' | 'dynasty' | 'reign' | 'other';
+export type EntityKind = 'work' | 'people' | 'place' | 'office' | 'collective' | 'dynasty' | 'reign' | 'other';
 
 /** 组件使用的实体区间 */
 export interface EntitySpan {
@@ -97,6 +97,7 @@ const KIND_MAP: Record<string, EntityKind> = {
     person: 'people',
     place: 'place',
     office: 'office',
+    collective: 'collective',
     dynasty: 'dynasty',
     reign: 'reign',
 };
@@ -339,7 +340,7 @@ export type ProperNameMode = 'off' | 'lite' | 'full';
 const KINDS_BY_MODE: Record<ProperNameMode, readonly EntityKind[]> = {
     off: [],
     lite: ['people', 'place', 'dynasty'],
-    full: ['people', 'place', 'dynasty', 'office', 'reign', 'other'],
+    full: ['people', 'place', 'dynasty', 'office', 'collective', 'reign', 'other'],
 };
 
 /** 按专名号档位筛实体；书名（work）只看 showWorks（缺省 true），与档位无关。返回新数组，保持原顺序，不改入参。 */
