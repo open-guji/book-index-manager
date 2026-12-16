@@ -36,7 +36,10 @@ export const workPage = defineMessages({
     versionsCurrent: '當前 {n} 種',
     scanOnly: '只看有影印',
     sortByYear: '按年代排列',
-    sortByCatalog: '按著錄順序',
+    sortByCatalog: '按志書朝代先後',
+    versionLoading: '載入中…',
+    versionFailed: '未能載入',
+    sameEditionHint: '同版：另有藏本，下列各部版式相同',
     col: {
         edition: '版本',
         era: '年代',
@@ -104,7 +107,10 @@ export const workPage = defineMessages({
     versionsCurrent: '当前 {n} 种',
     scanOnly: '只看有影印',
     sortByYear: '按年代排列',
-    sortByCatalog: '按著录顺序',
+    sortByCatalog: '按志书朝代先后',
+    versionLoading: '载入中…',
+    versionFailed: '未能载入',
+    sameEditionHint: '同版：另有藏本，下列各部版式相同',
     col: {
         edition: '版本',
         era: '年代',
