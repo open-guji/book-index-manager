@@ -32,7 +32,18 @@ import {
     type ResolvedVersion, type VersionRow, type VersionGroup,
 } from '../../core/detail-model';
 import { getDisplayNameFromUrl, resourceHref } from '../../core/resources';
+import { displayDynasty, dynastyStart } from '../../core/dynasty-label';
 import { AuthorByline, relationLabel, lossStatusLabel, resourceKindLabel } from './shared';
+
+/** 失败后每隔 400ms、1200ms 重试，共 times 次 */
+async function retry<T>(fn: () => Promise<T>, times: number): Promise<T> {
+    for (let i = 0; ; i++) {
+        try { return await fn(); } catch (err) {
+            if (i >= times) throw err;
+            await new Promise(r => setTimeout(r, 400 * 3 ** i));
+        }
+    }
+}
 
 /** 首屏显示的版本行数 */
 const CAP_VERSIONS = 12;
@@ -145,7 +156,8 @@ export const WorkPage: React.FC<WorkPageProps> = ({
 
         let cancelled = false;
         mapLimit(pending, DETAIL_FETCH_CONCURRENCY, id =>
-            transport.getItem(id)
+            // 取不到多半是数据站一时不通：退避重试两次再认输（认输后显示「未能载入」，不显示裸编号）
+            retry(() => transport.getItem(id), 2)
                 .then(raw => {
                     const b = (raw ?? {}) as Partial<Resolved>;
                     return [id, {
@@ -671,10 +683,11 @@ function VersionRowView({ row, measure, relations, loaded, onNavigate, renderLin
 
     return (
         <tr data-loading={loaded ? undefined : ''} className={copies.length ? 'bim-d-zt-group' : undefined}>
-            <td className={copies.length ? 'bim-d-zt-main bim-d-zt-rep' : 'bim-d-zt-main'}>
+            <td className={copies.length ? 'bim-d-zt-main bim-d-zt-rep' : 'bim-d-zt-main'} title={copies.length ? t('workPage.sameEditionHint') : undefined}>
                 <BidLink
                     id={row.id}
-                    label={convert(row.name)}
+                    // 书名没解析到时不把裸编号当书名：加载中写「載入中…」，加载失败写「未能載入」，编号放到下面小字
+                    label={row.name === row.id ? t(loaded ? 'workPage.versionFailed' : 'workPage.versionLoading') : convert(row.name)}
                     onNavigate={onNavigate}
                     renderLink={renderLink}
                     dense
@@ -682,7 +695,9 @@ function VersionRowView({ row, measure, relations, loaded, onNavigate, renderLin
                 {/* 卷帙小字随次级数据晚到；没有也留一个空行，所有版本行等高，加载前后表格高度不变（CLS） */}
                 {measure
                     ? <span className="bim-d-meta">{convert(measure)}</span>
-                    : <span className="bim-d-meta" aria-hidden="true">&nbsp;</span>}
+                    : row.name === row.id && loaded
+                        ? <span className="bim-d-meta">{row.id}</span>
+                        : <span className="bim-d-meta" aria-hidden="true">&nbsp;</span>}
                 {relations && relations.length > 0 && (
                     <span className="bim-d-meta" style={{ display: 'block', fontSize: 12 }}>
                         {relations.map((r, i) => (
@@ -731,7 +746,7 @@ function CatalogSection({ items: allEntries, transport, onNavigate, renderLink }
     const { t, convert } = useI18n();
     // 同一书目（source＋source_bid）在总目里可能多处著录（丛书子目＋部类、多版本分条、并条带入），
     // 一家只占一个标签，各条著录在标签内依次列出；「N 家」按去重后的书目计。
-    const { items, groups } = useMemo(() => {
+    const { items: unsorted, groups: unsortedGroups } = useMemo(() => {
         const order: IndexedByEntry[] = [];
         const map = new Map<string, IndexedByEntry[]>();
         for (const x of allEntries) {
@@ -741,16 +756,13 @@ function CatalogSection({ items: allEntries, transport, onNavigate, renderLink }
         }
         return { items: order, groups: order.map(x => map.get(`${x.source}\u0000${x.source_bid ?? ''}`)!) };
     }, [allEntries]);
-    const [sel, setSel] = useState(0);
-    const cur = Math.min(sel, items.length - 1);
-    const e = items[cur];
 
     // 时间轴节点上的朝代：取该书目（志书）作者的朝代。数据里著录条目本身没有朝代字段，
     // 查不到（无 source_bid、条目缺作者）就不标，不猜。
     const [dyn, setDyn] = useState<Map<string, string>>(new Map());
     useEffect(() => {
         if (!transport) return;
-        const ids = [...new Set(items.map(x => x.source_bid).filter((x): x is string => !!x))];
+        const ids = [...new Set(unsorted.map(x => x.source_bid).filter((x): x is string => !!x))];
         if (ids.length === 0) return;
         let cancelled = false;
         Promise.all(ids.map(id => transport.getItem(id)
@@ -760,7 +772,29 @@ function CatalogSection({ items: allEntries, transport, onNavigate, renderLink }
             if (!cancelled) setDyn(new Map(entries.filter(([, d]) => d)));
         });
         return () => { cancelled = true; };
-    }, [transport, items]);
+    }, [transport, unsorted]);
+
+    // 按志书朝代先后排（原数据是录入序，读者看着像乱序）；朝代未知或查不到的排在最后，同朝保持原序。
+    // 朝代是异步取到的，选中项按键记而不按序号记，重排时不会跳到别家。
+    const order = useMemo(() => {
+        const start = (i: number) => {
+            const d = dyn.get(unsorted[i].source_bid ?? '');
+            return d ? dynastyStart(d) : undefined;
+        };
+        return unsorted.map((_, i) => i).sort((a, b) => {
+            const sa = start(a), sb = start(b);
+            if (sa === undefined || sb === undefined) return sa === sb ? a - b : sa === undefined ? 1 : -1;
+            return sa - sb || a - b;
+        });
+    }, [unsorted, dyn]);
+    const items = useMemo(() => order.map(i => unsorted[i]), [order, unsorted]);
+    const groups = useMemo(() => order.map(i => unsortedGroups[i]), [order, unsortedGroups]);
+    const [selKey, setSelKey] = useState<string | null>(null);
+    const keyOf = (x: IndexedByEntry) => `${x.source}\u0000${x.source_bid ?? ''}`;
+    const found = selKey === null ? -1 : items.findIndex(x => keyOf(x) === selKey);
+    const cur = found >= 0 ? found : 0;
+    const setSel = (i: number) => setSelKey(keyOf(items[i]));
+    const e = items[cur];
 
     return (
         <Sec id="catalogs" title={t('workPage.sec.catalogs')} meta={<MetaLine items={[t('workPage.catalog.meta', { n: items.length }), t('workPage.sortByCatalog')]} />}>
@@ -775,7 +809,7 @@ function CatalogSection({ items: allEntries, transport, onNavigate, renderLink }
                                 aria-label={convert(x.source)}
                                 onClick={() => setSel(i)}
                             >
-                                <span className="bim-d-tl2-dyn">{dyn.get(x.source_bid ?? '') ? convert(dyn.get(x.source_bid ?? '')!) : '\u00a0'}</span>
+                                <span className="bim-d-tl2-dyn">{dyn.get(x.source_bid ?? '') ? convert(displayDynasty(dyn.get(x.source_bid ?? '')!)) : '\u00a0'}</span>
                                 <i className="bim-d-tl2-dot" aria-hidden="true" />
                                 {/* 逐字堆叠而不用 writing-mode：竖排度量依赖字体（缺竖排度量时字会叠在一起），堆叠在任何字体下结果一致 */}
                                 <span className="bim-d-tl2-name" aria-hidden="true">
