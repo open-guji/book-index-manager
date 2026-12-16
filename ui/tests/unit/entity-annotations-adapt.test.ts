@@ -110,8 +110,8 @@ describe('adaptEntityJson · 新字段读入', () => {
 describe('adaptEntityJson · 类别输入', () => {
     const kindOf = (type: unknown) => adaptEntityJson([{ ...base, type }])[0].kind;
 
-    it('新名字原样读入：people、work、place、office、dynasty、reign、other', () => {
-        for (const t of ['people', 'work', 'place', 'office', 'dynasty', 'reign', 'other']) {
+    it('新名字原样读入：people、work、place、office、collective、dynasty、reign、other', () => {
+        for (const t of ['people', 'work', 'place', 'office', 'collective', 'dynasty', 'reign', 'other']) {
             expect(kindOf(t)).toBe(t);
         }
     });
