@@ -765,7 +765,7 @@ function CatalogSection({ items: allEntries, transport, onNavigate, renderLink }
         const ids = [...new Set(unsorted.map(x => x.source_bid).filter((x): x is string => !!x))];
         if (ids.length === 0) return;
         let cancelled = false;
-        Promise.all(ids.map(id => transport.getItem(id)
+        Promise.all(ids.map(id => retry(() => transport.getItem(id), 2)
             .then(raw => [id, (raw as { authors?: { dynasty?: string }[] } | null)?.authors?.[0]?.dynasty ?? ''] as const)
             .catch(() => [id, ''] as const),
         )).then(entries => {
