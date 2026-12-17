@@ -7,7 +7,7 @@
  *   - 结果栏的「已选」小标签。
  * 库本身不发请求；只有 transport 实现了对应参数才会生效（其余 storage 忽略）。
  *
- * 数据口径：朝代取 `dynasty`（撰人朝代）、部类取 `classification`（四部一级）、存佚取 `loss_status`，
+ * 数据口径：朝代取 `dynasty`（撰人朝代）、部类取 `classification`（四部一级）、存佚取 `loss_status`（缺值算「存」，见 buildMeiliFilter），
  * 值都是繁体（索引里就是繁体：「經部」「西漢」），所以这里的值写繁体，界面显示时再转当前字形。
  */
 import type { IndexType } from '../types';
@@ -146,7 +146,10 @@ export function buildMeiliFilter(f: SearchFilters, type: IndexType): string | nu
     if (f.hasText) parts.push('has_text = true');
     if (f.hasSiteText) parts.push('has_site_text = true');
     if (f.hasCollated) parts.push('has_collated = true');
-    if (f.loss) parts.push(`loss_status = ${q(f.loss)}`);
+    // 「不标＝默认今存」（Sheldon 12-16 定、目录线 A11 12-17 确认）：「存」连未标 loss_status 的一起要，
+    // 发 `IN ["extant", ""]`（代理把 "" 认作「缺」，与部类「未分類」同法）；殘、佚只认明写的值。
+    if (f.loss === 'extant') parts.push(`loss_status IN [${q('extant')}, ${q('')}]`);
+    else if (f.loss) parts.push(`loss_status = ${q(f.loss)}`);
     return parts.join(' AND ');
 }
 

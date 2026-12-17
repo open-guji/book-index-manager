@@ -9,8 +9,8 @@ export const searchPage = defineMessages({
         partially_extant: '殘',
         lost: '佚',
     },
-    /** 存佚筛选下的说明：多数条目还没标存佚，选了存／殘／佚就只剩已标的 */
-    lossNote: '僅列已標註存佚的條目；多數條目尚未標註，不在其中。',
+    /** 选「存」时的说明：库里不标存佚就是默认今存，筛选把没标的一并算作「存」 */
+    lossNote: '未標註存佚的條目默認為存，一併列入。',
     /** 部类筛选里 value 为 '' 的那一项 */
     unclassified: '未分類',
     // IndexBrowser 首屏统计
@@ -31,7 +31,7 @@ export const searchPage = defineMessages({
         partially_extant: '残',
         lost: '佚',
     },
-    lossNote: '仅列已标注存佚的条目；多数条目尚未标注，不在其中。',
+    lossNote: '未标注存佚的条目默认为存，一并列入。',
     unclassified: '未分类',
     statBook: '书',
     statComma: '，',
