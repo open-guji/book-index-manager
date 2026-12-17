@@ -294,10 +294,32 @@ export class BundleStorage implements IndexStorage {
     private loadEntryFile(id: string): Promise<Record<string, unknown> | null> {
         let p = this.entryFileCache.get(id);
         if (!p) {
-            p = this.fetchJson<Record<string, unknown>>(`${this.basePath}/entry/${encodeURIComponent(id)}.json`).catch(() => null);
+            p = this.fetchEntryWithRetry(id);
             this.entryFileCache.set(id, p);
         }
         return p;
+    }
+
+    /**
+     * 取 entry/{id}.json。404 视为查无此条（缓存 null）；5xx／超时等瞬时错误重试最多 3 次，
+     * 仍失败则返回 null 但不缓存，下次再取会重新请求（CDN 回源偶发 522 曾让版本表若干行永久「未能载入」）。
+     */
+    private async fetchEntryWithRetry(id: string): Promise<Record<string, unknown> | null> {
+        const url = `${this.basePath}/entry/${encodeURIComponent(id)}.json`;
+        const attempts = 3;
+        for (let i = 0; i < attempts; i++) {
+            try {
+                return await this.fetchJson<Record<string, unknown>>(url);
+            } catch (e) {
+                const notFound = e instanceof Error && e.message.startsWith('HTTP 404');
+                if (notFound) return null;
+                if (i < attempts - 1) {
+                    await new Promise(r => setTimeout(r, 400 * (i + 1)));
+                }
+            }
+        }
+        this.entryFileCache.delete(id);
+        return null;
     }
 
     /** Load chunk for a specific ID using manifest-based prefix resolution */
