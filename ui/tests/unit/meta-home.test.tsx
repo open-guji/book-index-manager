@@ -181,14 +181,17 @@ describe('分区组件', () => {
         expect(screen.getByText('外部數字圖書館與本站條目的對接')).toBeTruthy();
         expect(screen.queryByText(/為分母/)).toBeNull();
     });
-    it('数据与授权：8 项规模；存佚没有计数时只写说明；版本给了才出', () => {
+    it('数据与授权：8 项规模、存佚三档；存佚没有计数时只写说明；版本给了才出', () => {
         const { rerender } = render(<MetaDataLicense stats={S.stats} links={LINKS} />);
-        expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(12);
+        expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(11);
         expect(screen.getByRole('link', { name: /^殘/ }).getAttribute('href')).toBe('/book-index?loss=partially_extant');
         expect(screen.getByRole('link', { name: /^殘/ }).textContent).toBe('殘部分存世');
         expect(screen.queryByText(/當前數據版本/)).toBeNull();
         rerender(<MetaDataLicense stats={{ ...S.stats, loss: { extant: 30000, partially_extant: 900, lost: 40000, unknown: 24155 } }} links={LINKS} version="501935e · 2026-09-27" />);
         expect(screen.getByRole('link', { name: /^佚/ }).textContent).toBe('佚40,000 部 · 僅見著錄');
+        // 未标存佚（unknown）按「不标默认今存」并入「存」，不再单列「未詳」
+        expect(screen.getByRole('link', { name: /^存/ }).textContent).toBe('存54,155 部 · 今有傳本（含未標註）');
+        expect(screen.queryByText(/未詳|尚未判定/)).toBeNull();
         expect(screen.getByText('501935e · 2026-09-27')).toBeTruthy();
     });
 });

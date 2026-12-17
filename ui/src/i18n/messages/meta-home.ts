@@ -50,13 +50,11 @@ export const metaHome = defineMessages({
         extant: '存',
         partially_extant: '殘',
         lost: '佚',
-        unknown: '未詳',
     },
     lossNote: {
-        extant: '今有傳本',
+        extant: '今有傳本（含未標註）',
         partially_extant: '部分存世',
         lost: '僅見著錄',
-        unknown: '尚未判定',
     },
     lossCount: '{n} 部 · {note}',
     stat: {
@@ -148,13 +146,11 @@ export const metaHome = defineMessages({
         extant: '存',
         partially_extant: '残',
         lost: '佚',
-        unknown: '未详',
     },
     lossNote: {
-        extant: '今有传本',
+        extant: '今有传本（含未标注）',
         partially_extant: '部分存世',
         lost: '仅见著录',
-        unknown: '尚未判定',
     },
     lossCount: '{n} 部 · {note}',
     stat: {
