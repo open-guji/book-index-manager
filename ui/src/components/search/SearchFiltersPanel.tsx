@@ -97,7 +97,7 @@ export const SearchFiltersPanel: React.FC<SearchFiltersPanelProps> = ({ filters,
                             >{messages.searchPage.loss[o.value || 'all']}</button>
                         ))}
                     </div>
-                    {filters.loss && <p className="bim-sr-note">{messages.searchPage.lossNote}</p>}
+                    {filters.loss === 'extant' && <p className="bim-sr-note">{messages.searchPage.lossNote}</p>}
                 </section>
                 {n > 0 && (
                     <button type="button" className="bim-sr-clear" onClick={() => onChange({ ...EMPTY_FILTERS, sort: filters.sort })}>

@@ -41,6 +41,12 @@ describe('筛选状态：Meili filter 串', () => {
         expect(buildMeiliFilter(F({ hasCollated: true }), 'work')).toBe('has_collated = true');
     });
 
+    it('存佚：「存」连未标的一起要（缺值默认今存），殘／佚只认明写', () => {
+        expect(buildMeiliFilter(F({ loss: 'extant' }), 'work')).toBe('loss_status IN ["extant", ""]');
+        expect(buildMeiliFilter(F({ loss: 'partially_extant' }), 'work')).toBe('loss_status = "partially_extant"');
+        expect(buildMeiliFilter(F({ loss: 'lost' }), 'work')).toBe('loss_status = "lost"');
+    });
+
     it('各类索引能筛的字段与代理一致：版本不支持部类／存佚／整理本，丛编只有类型；不支持就返回 null（不查、按 0 条）', () => {
         expect(buildMeiliFilter(F({ dynasty: ['宋'], hasImage: true }), 'book')).toContain('has_image = true');
         expect(buildMeiliFilter(F({ classification: ['史部'] }), 'book')).toBeNull();
@@ -186,10 +192,13 @@ describe('左栏筛选面板', () => {
         expect(onChange).toHaveBeenLastCalledWith(F({ hasImage: true }));
         fireEvent.click(screen.getByRole('button', { name: '佚' }));
         expect(onChange).toHaveBeenLastCalledWith(F({ loss: 'lost' }));
-        // 存佚说明：选了存／殘／佚才出现（多数条目没标存佚，筛选结果只含已标的）
-        expect(screen.queryByText(/僅列已標註存佚/)).toBeNull();
+        // 存佚说明：只在选「存」时出现（未标注的默认算存）
+        expect(screen.queryByText(/默認為存/)).toBeNull();
         rerender(<SearchFiltersPanel filters={F({ dynasty: ['漢'], loss: 'lost' })} onChange={onChange} />);
-        expect(screen.getByText(/僅列已標註存佚/)).toBeTruthy();
+        expect(screen.queryByText(/默認為存/)).toBeNull();
+        rerender(<SearchFiltersPanel filters={F({ loss: 'extant' })} onChange={onChange} />);
+        expect(screen.getByText(/默認為存/)).toBeTruthy();
+        rerender(<SearchFiltersPanel filters={F({ dynasty: ['漢'], loss: 'lost' })} onChange={onChange} />);
         expect(screen.getByRole('button', { name: '漢' }).getAttribute('aria-pressed')).toBe('true');
         expect(screen.getByRole('button', { name: '佚' }).getAttribute('aria-pressed')).toBe('true');
         fireEvent.click(screen.getByText('清除全部篩選'));
