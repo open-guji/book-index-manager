@@ -397,8 +397,10 @@ export function MetaOnlineSites({ sites }: { sites: MetaSite[] }) {
     );
 }
 
-/** 存佚四档（标签与说明在字典 metaHome.loss／lossNote） */
-const LOSS_KEYS = ['extant', 'partially_extant', 'lost', 'unknown'] as const;
+/** 存佚三档（标签与说明在字典 metaHome.loss／lossNote）。不标＝默认今存（Sheldon 12-16 定），数据里的 unknown（未标）并入「存」，不再单列 */
+const LOSS_KEYS = ['extant', 'partially_extant', 'lost'] as const;
+const lossCount = (loss: MetaHomeSections['stats']['loss'] | undefined, k: (typeof LOSS_KEYS)[number]) =>
+    (loss?.[k] ?? 0) + (k === 'extant' ? (loss?.unknown ?? 0) : 0);
 
 /** 数据与授权：数据规模 8 项、按存佚检索 4 个入口、CC BY-SA 4.0 授权与数据版本 */
 export function MetaDataLicense({ stats, links, version, repoUrl, downloadHref }: {
@@ -416,7 +418,7 @@ export function MetaDataLicense({ stats, links, version, repoUrl, downloadHref }
         .map((k) => [stats[k], t(`metaHome.stat.${k}`)] as [number, string])
         .filter(([n]) => n > 0);
     const lossHref = links?.loss;
-    const hasLossCounts = LOSS_KEYS.some((k) => (stats.loss?.[k] ?? 0) > 0);
+    const hasLossCounts = LOSS_KEYS.some((k) => lossCount(stats.loss, k) > 0);
     return (
         <div className="bim-mh-data">
             {nums.length > 0 && (
@@ -432,7 +434,7 @@ export function MetaDataLicense({ stats, links, version, repoUrl, downloadHref }
                     <h3 className="bim-rh-gt">{t('metaHome.byLoss')}</h3>
                     <ul className="bim-mh-loss">
                         {LOSS_KEYS.map((k) => {
-                            const n = stats.loss?.[k] ?? 0;
+                            const n = lossCount(stats.loss, k);
                             const note = t(`metaHome.lossNote.${k}`);
                             return (
                                 <li key={k}>

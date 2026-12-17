@@ -59,6 +59,7 @@ export interface MetaHomeSections {
     stats: {
         works: number; books: number; collections: number; entities: number;
         has_image: number; has_text: number; article: number; poem: number;
+        /** unknown ＝ 没标存佚的，按「不标默认今存」并入「存」显示 */
         loss: { extant: number; partially_extant: number; lost: number; unknown: number };
     };
 }
@@ -72,7 +73,7 @@ export interface MetaHomeLinks {
     /** 按类型检索（全部／作品／版本／丛编／人物） */
     type?: (type: 'all' | 'work' | 'book' | 'collection' | 'entity') => string;
     /** 按存佚检索 */
-    loss?: (key: 'extant' | 'partially_extant' | 'lost' | 'unknown') => string;
+    loss?: (key: 'extant' | 'partially_extant' | 'lost') => string;
     /** 作品的版本谱系页；不给就用 item(id) 加 `tab=lineage`（overview#369） */
     lineage?: (id: string) => string;
 }
