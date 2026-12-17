@@ -186,7 +186,10 @@ describe('左栏筛选面板', () => {
         expect(onChange).toHaveBeenLastCalledWith(F({ hasImage: true }));
         fireEvent.click(screen.getByRole('button', { name: '佚' }));
         expect(onChange).toHaveBeenLastCalledWith(F({ loss: 'lost' }));
+        // 存佚说明：选了存／殘／佚才出现（多数条目没标存佚，筛选结果只含已标的）
+        expect(screen.queryByText(/僅列已標註存佚/)).toBeNull();
         rerender(<SearchFiltersPanel filters={F({ dynasty: ['漢'], loss: 'lost' })} onChange={onChange} />);
+        expect(screen.getByText(/僅列已標註存佚/)).toBeTruthy();
         expect(screen.getByRole('button', { name: '漢' }).getAttribute('aria-pressed')).toBe('true');
         expect(screen.getByRole('button', { name: '佚' }).getAttribute('aria-pressed')).toBe('true');
         fireEvent.click(screen.getByText('清除全部篩選'));

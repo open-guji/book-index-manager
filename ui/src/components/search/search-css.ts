@@ -30,6 +30,7 @@ export const SEARCH_V4_CSS = `
 .bim-sr-opt:has(input:checked) { color: ${bim('ink')}; font-weight: 600; }
 .bim-sr-seg { display: flex; border: 1px solid ${bim('rule')}; }
 .bim-sr-seg button { flex: 1; padding: 5px 0; border: 0; background: ${bim('card-bg')}; color: ${bim('meta-fg')}; cursor: pointer; font: inherit; font-size: 12.5px; }
+.bim-sr-note { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: ${bim('meta-fg')}; }
 .bim-sr-seg button + button { border-left: 1px solid ${bim('rule')}; }
 .bim-sr-seg button[aria-pressed="true"] { background: ${bim('flag-bg')}; color: ${bim('accent')}; font-weight: 700; box-shadow: inset 0 -2px 0 ${bim('accent')}; }
 .bim-sr-clear { align-self: flex-start; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12.5px; color: ${bim('accent')}; text-decoration: underline; text-underline-offset: 3px; }
