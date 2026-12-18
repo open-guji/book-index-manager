@@ -602,8 +602,8 @@ function CatalogSection({ items: allEntries, transport, onNavigate, renderLink }
     const cur = Math.min(sel, items.length - 1);
     const e = items[cur];
 
-    // 时间轴节点上的朝代：取该书目（志书）作者的朝代。数据里著录条目本身没有朝代字段，
-    // 查不到（无 source_bid、条目缺作者）就不标，不猜。
+    // 时间轴节点上的朝代：取该书目（志书）第一位有朝代的作者的朝代，作者都没有时退取该书目 Work 自己的 dynasty。
+    // 数据里著录条目本身没有朝代字段，查不到（无 source_bid、两处都缺）就不标，不猜。
     const [dyn, setDyn] = useState<Map<string, string>>(new Map());
     useEffect(() => {
         if (!transport) return;
@@ -611,7 +611,10 @@ function CatalogSection({ items: allEntries, transport, onNavigate, renderLink }
         if (ids.length === 0) return;
         let cancelled = false;
         Promise.all(ids.map(id => transport.getItem(id)
-            .then(raw => [id, (raw as { authors?: { dynasty?: string }[] } | null)?.authors?.[0]?.dynasty ?? ''] as const)
+            .then(raw => {
+                const w = raw as { authors?: { dynasty?: string }[]; dynasty?: string } | null;
+                return [id, w?.authors?.find(a => a?.dynasty)?.dynasty || w?.dynasty || ''] as const;
+            })
             .catch(() => [id, ''] as const),
         )).then(entries => {
             if (!cancelled) setDyn(new Map(entries.filter(([, d]) => d)));
