@@ -48,6 +48,7 @@ import { iiifVolumeOf } from '../core/guji-pages';
 import { loadReaderChapter, loadReaderFiles, volumeFromChar, readerVersions as filterReaderVersions, type ReaderChapterData } from '../core/reader-data';
 import { useChapterWarpData, type ReaderWarpResolver } from './Reader/useChapterWarpData';
 import { useChapterEntities, type ReaderEntityResolver } from './Reader/useChapterEntities';
+import { useChapterAnnotations, type ReaderAnnotationResolver } from './Reader/useChapterAnnotations';
 import { collectionGroups, layoutUnit, textLayoutOf } from '../core/text-layout';
 import { headingKey, headingsFromPunct, nestHeadings, parseHeadingKey, sanitizeHeadings, type HeadingNode, type TextHeading } from '../core/text-headings';
 
@@ -148,6 +149,8 @@ export interface TextReaderProps {
     onChapterData?: (info: { chapterKey: string; ctx: ReaderResolveContext; data: ReaderChapterData | null }) => void;
     /** 对读正文的实体标注（entity.json，须带逐字 anchor）；按章取，没有就不画 */
     resolveEntities?: ReaderEntityResolver;
+    /** 对读正文的标注层（annotation.json，guji-format spec/11）：按章取；不传时按章条目的 `annotation_file` 自取。八角书名框显示 〔…〕、框内不显示书名号 */
+    resolveAnnotations?: ReaderAnnotationResolver;
     /** 点已收录实体（Ctrl／⌘／Shift 点击或键盘回车）进条目页；不传按 `/item/<id>` 整页跳 */
     onEntityNavigate?: (id: string, e: React.MouseEvent<HTMLAnchorElement>) => void;
     /** 直接传入的对读数据 */
@@ -369,7 +372,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
     prefsState, onBodyReady,
     id, transport, versionKey: versionKeyProp, chapter: chapterProp, onLocationChange, onNavigate, anchor: anchorProp,
     title, subtitle, resolveImages, resolveFacsimile, renderImageOverlay, imagePanel, allowVertical, onReportError, revisedAt, backHref, backLabel,
-    resolveWarpData, textFileBase, onChapterData, hideSupersededVersions = true, warpData: warpDataProp, resolveEntities, onEntityNavigate, plugins: pluginsProp,
+    resolveWarpData, textFileBase, onChapterData, hideSupersededVersions = true, warpData: warpDataProp, resolveEntities, resolveAnnotations, onEntityNavigate, plugins: pluginsProp,
     versionSelect = true,
     className, style,
 }) => {
@@ -583,6 +586,11 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
             (await loadReaderFiles(transport, { id, versionKey: ctx?.versionKey, chapter: ctx?.chapter }, { cord: wideForCord, textFileBase }))?.entity ?? null
         )
     ), [resolveEntities, canSelfLoad, transport, id, wideForCord, textFileBase]);
+    const selfAnnotations = useMemo<ReaderAnnotationResolver | undefined>(() => (
+        resolveAnnotations || !canSelfLoad ? undefined : async (_chapterKey, ctx) => (
+            (await loadReaderFiles(transport, { id, versionKey: ctx?.versionKey, chapter: ctx?.chapter }, { cord: wideForCord, textFileBase }))?.annotation ?? null
+        )
+    ), [resolveAnnotations, canSelfLoad, transport, id, wideForCord, textFileBase]);
     // 书影：宿主给了 resolveFacsimile（没接管 resolveImages）就自己从 cord 得册号再要书影
     const selfImages = useMemo<ReaderImageResolver | undefined>(() => (
         resolveImages || !resolveFacsimile || !canSelfLoad ? undefined : async (_chapterKey, ctx) => {
@@ -605,6 +613,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
     const keepImgPanel = sawImagesRef.current && waitingImages;
     const switchingImages = keepImgPanel;
     const entitySpans = useChapterEntities(resolveEntities ?? selfEntities, effectiveChapter ?? null, resolveCtx, id);
+    const annotationSpans = useChapterAnnotations(resolveAnnotations ?? selfAnnotations, effectiveChapter ?? null, resolveCtx, id);
     // 专名号：用户没选过（properNameMode==null）时，本章有专名层数据就默认 full（没有就 off，不画空线）；选过就照用户的
     const properNameMode = storedPrefs.properNameMode ?? (entitySpans.length > 0 ? 'full' : 'off');
     const prefs = useMemo(() => ({ ...storedPrefs, properNameMode }), [storedPrefs, properNameMode]);
@@ -1254,6 +1263,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
                         mode="horizontal"
                         showPunctuation={showPunctuation}
                         entities={drawnEntities}
+                        annotations={annotationSpans}
                         entityTransport={transport}
                         onEntityNavigate={onEntityNavigate}
                         onVisiblePageChange={handleVisiblePage}

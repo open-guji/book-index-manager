@@ -127,6 +127,8 @@ export {
 } from './core/text-model';
 export type { TextKind, ReadingCapability, TextVersion, TextManifest, TextChapter, TextIndex, TextChapterContent } from './core/text-model';
 export { adaptPunctJson, iiifVolumeOf } from './core/guji-pages';
+export { adaptAnnotationJson, applyFrameBrackets } from './core/annotations';
+export type { AnnotationSpan } from './core/annotations';
 export type { PunctKind } from './core/guji-pages';
 export { headingsFromPunct, sanitizeHeadings, nestHeadings, headingKey, parseHeadingKey } from './core/text-headings';
 export type { TextHeading, HeadingNode } from './core/text-headings';

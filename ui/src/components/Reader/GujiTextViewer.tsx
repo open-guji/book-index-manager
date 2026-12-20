@@ -5,6 +5,7 @@ import { bim } from '../../styles/tokens';
 import { EntityMark, useEntitySummaryLoader } from '../EntityText/EntityText';
 import { ENTITY_TEXT_CSS } from '../EntityText/entity-text-css';
 import type { EntitySpan } from '../../core/entity-annotations';
+import { applyFrameBrackets, framedBookStarts, type AnnotationSpan } from '../../core/annotations';
 import { useI18n } from '../../i18n';
 import { PAGE_INDICATOR_Y_RANGE, type BookTitleStyle } from './prefs';
 import { transformMark, type MarkOpts, type QuoteStyle } from './marks';
@@ -60,6 +61,11 @@ export interface GujiTextViewerProps {
    * 不传或空数组＝不画。
    */
   entities?: readonly EntitySpan[];
+  /**
+   * 标注层（`adaptAnnotationJson` 的结果，guji-format spec/11）：八角书名框显示为 〔…〕（框里不再显示书名号、不画波浪线），方框显示为 【…】。
+   * 圈等其他形态照原样显示字。宿主要传稳定引用。
+   */
+  annotations?: readonly AnnotationSpan[];
   /** 取摘要用的数据源（同详情页的 transport） */
   entityTransport?: EntitySummaryTransport;
   loadEntitySummary?: EntitySummaryLoader;
@@ -140,6 +146,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   scrollToAnchor,
   onVisibleHeadingChange,
   entities,
+  annotations,
   entityTransport,
   loadEntitySummary,
   buildEntityHref,
@@ -165,7 +172,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   const punctMap = useMemo(() => {
     const map = new Map<string, PunctEntry[]>();
     if (!showPunctuation) return map;
-    punctuations.forEach((raw, i) => {
+    applyFrameBrackets(punctuations, annotations).forEach((raw, i) => {
       // entity／标点 json 里的标点常常没有 id；React key 与 data-punct-id 都要唯一，缺了就按锚点＋序号补
       const p = raw.id ? raw : { ...raw, id: `${raw.anchor}#${i}` };
       const list = map.get(p.anchor) || [];
@@ -173,7 +180,8 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
       map.set(p.anchor, list);
     });
     return map;
-  }, [punctuations, showPunctuation]);
+  }, [punctuations, showPunctuation, annotations]);
+  const framedStarts = useMemo(() => framedBookStarts(annotations), [annotations]);
 
   // 标点显示：三个显示偏好都没传＝原样（旧行为）；传了任意一个就按 transformMark 改显示
   const markOpts = useMemo<MarkOpts | null>(() => {
@@ -833,6 +841,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
             pageBreaks={pageBreaks}
             markOpts={markOpts}
             plainBooks={plainBooks}
+            framedStarts={framedStarts}
             selected={selectedByPage.get(pGroup.page) ?? NO_SELECTION}
             decorations={decoByPage.get(pGroup.page)}
             entityOfChar={entityOfChar}
@@ -1076,13 +1085,15 @@ function ReflowBlock({ heading, children }: { heading?: ReflowHeading; children:
 
 /** 一页正文。memo：翻页、悬停、选中别页的字都不会让它重渲染 */
 const PageSection = React.memo(function PageSection({
-  pGroup, first, pageBreaks, markOpts, plainBooks, selected, decorations, entityOfChar, entityLoader, convert, buildHref, handlers, charCount, pageStarts, figures, figUrl,
+  pGroup, first, pageBreaks, markOpts, plainBooks, framedStarts, selected, decorations, entityOfChar, entityLoader, convert, buildHref, handlers, charCount, pageStarts, figures, figUrl,
 }: {
   pGroup: ReflowPage;
   first: boolean;
   pageBreaks: boolean;
   markOpts: MarkOpts | null;
   plainBooks: boolean;
+  /** 书名框起点字：这里起的书名实体不画波浪线 */
+  framedStarts: ReadonlySet<string>;
   selected: ReadonlySet<string>;
   decorations?: ReadonlyMap<string, CellDecoration>;
   entityOfChar: Map<string, EntitySpan>;
@@ -1205,7 +1216,7 @@ const PageSection = React.memo(function PageSection({
                   span={run.entity}
                   label={run.chars.map((c) => show(c.charData)).join('')}
                   hasBrackets
-                  plain={plainBooks && run.entity.kind === 'work'}
+                  plain={run.entity.kind === 'work' && (plainBooks || (!!run.entity.anchor && framedStarts.has(run.entity.anchor.start)))}
                   loader={entityLoader}
                   buildHref={buildHref}
                   onNavigate={handlers.navigate}
