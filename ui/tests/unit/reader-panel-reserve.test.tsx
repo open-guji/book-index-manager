@@ -49,4 +49,23 @@ describe('对读章书影栏占位', () => {
         await waitFor(() => expect(imgState()).toBeDefined());
         expect(imgState()).toBe('closed');
     });
+    it('目录比对读数据晚到、阅读器自取对读数据（网站实况）：目录一到栏就是开的，不先收着', async () => {
+        let releaseIndex!: () => void;
+        const indexGate = new Promise<void>(r => { releaseIndex = r; });
+        const transport = {
+            ...mk(DUIDU),
+            getTextIndex: async () => { await indexGate; return { chapters: [DUIDU] }; },
+            getTextFile: () => new Promise(() => {}),
+        } as unknown as IndexStorage;
+        render(
+            <LocaleProvider>
+                <TextReader id={WORK} transport={transport} versionKey="original" chapter="001" />
+            </LocaleProvider>,
+        );
+        await act(async () => { await Promise.resolve(); });
+        // 目录没到：不撑开
+        expect(imgState() ?? 'closed').toBe('closed');
+        await act(async () => { releaseIndex(); });
+        await waitFor(() => expect(imgState()).toBe('open'));
+    });
 });

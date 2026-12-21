@@ -600,7 +600,11 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
         }
     ), [resolveImages, resolveFacsimile, canSelfLoad, transport, id, wideForCord, textFileBase]);
     const images = useChapterImages(resolveImages ?? selfImages, effectiveChapter ?? null, resolveCtx, id);
-    const { warpData, loading: warpLoading } = useChapterWarpData(resolveWarpData ?? selfWarp, warpDataProp, effectiveChapter ?? null, resolveCtx, id);
+    // 自取对读数据要按章条目里的文件名（char_file／cord_file）取：目录没到、chapterMeta 还是空时 effectiveChapter 已是网址里的章号，
+    // 此时就开始「取」只会立刻得到空并记成已结算，目录一到 warpLoading 为假、书影栏没占位（预留失效，线上实测 CLS 0.58）。
+    // 所以自取时章 key 等 chapterMeta 到手才给；宿主自己接管（resolveWarpData／warpDataProp）的照旧用章号
+    const warpKey = resolveWarpData || warpDataProp !== undefined || chapterMeta ? effectiveChapter ?? null : null;
+    const { warpData, loading: warpLoading } = useChapterWarpData(resolveWarpData ?? selfWarp, warpDataProp, warpKey, resolveCtx, id);
     // 阅读器自己的正文到手了：通知外层卸载服务端直出的首章文字（initialChapter）
     const bodyReady = !contentLoading && chapterKey !== null && (!!warpData || !!content?.md || !!content?.json);
     useEffect(() => { if (bodyReady) onBodyReady?.(); }, [bodyReady, onBodyReady]);
