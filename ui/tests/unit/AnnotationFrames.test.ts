@@ -38,4 +38,15 @@ describe('标注层：框的括号', () => {
         const src = [P('a', '《', 'before')];
         expect(applyFrameBrackets(src, [])).toBe(src);
     });
+    it('跨行断开的框（parts）：括号只在首片之前、末片之后，每片两端的书名号都去掉', () => {
+        const split = adaptAnnotationJson({
+            annotations: [{ id: 'n9', type: 'frame', kind: 'shuming', anchor: { start: '21:3:5a', end: '21:3:6a' }, parts: [{ anchor: { start: '21:3:1b', end: '21:3:2b' } }], text: '左傳成十年' }],
+        });
+        expect(split[0].parts).toEqual([{ start: '21:3:1b', end: '21:3:2b' }]);
+        const out = applyFrameBrackets(
+            [P('21:3:5a', '《', 'before'), P('21:3:6a', '》', 'after'), P('21:3:1b', '《', 'before'), P('21:3:2b', '》', 'after')],
+            split,
+        ).map((p) => `${p.anchor}|${p.pos}|${p.mark}`);
+        expect(out.sort()).toEqual(['21:3:2b|after|〕', '21:3:5a|before|〔'].sort());
+    });
 });
