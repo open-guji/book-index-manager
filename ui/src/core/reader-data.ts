@@ -62,6 +62,8 @@ export interface ReaderChapterFiles {
     warp?: unknown;
     /** 声明了 `gaps_file` 才有这个键；取不到为 null（缺页文件缺了只是不显示缺页，不影响阅读） */
     gaps?: unknown;
+    /** 声明了 `annotation_file`（标注层，guji-format spec/11）才有这个键；取不到为 null（只是不画框，不影响阅读） */
+    annotation?: unknown;
     /** 声明了 `cord_file` 但这次没取（窄屏不显示书影栏）：cord 为 null，正文照常排，只是没有字框 */
     cordSkipped?: boolean;
 }
@@ -133,11 +135,12 @@ export function loadReaderFiles(
     const figFile = fileField(ch, 'fig_file');
     const warpFile = fileField(ch, 'warp_file');
     const gapsFile = fileField(ch, 'gaps_file');
-    const cacheKey = [id, key, charFile, readerChar, cordFile, readerCord, punctFile, readerPunct, entityFile, readerEntity, normFile, figFile, warpFile, gapsFile, base].map((s) => s ?? '').join('|');
+    const annotationFile = fileField(ch, 'annotation_file');
+    const cacheKey = [id, key, charFile, readerChar, cordFile, readerCord, punctFile, readerPunct, entityFile, readerEntity, normFile, figFile, warpFile, gapsFile, annotationFile, base].map((s) => s ?? '').join('|');
     let p = filesCache.get(cacheKey);
     if (!p) {
         p = (async () => {
-            const [char, cord, punct, entity, norm, fig, warp, gaps] = await Promise.all([
+            const [char, cord, punct, entity, norm, fig, warp, gaps, annotation] = await Promise.all([
                 getPreferred(storage, base, id, key, readerChar, charFile),
                 cordFile ? getPreferred(storage, base, id, key, readerCord, cordFile) : null,
                 punctFile ? getPreferred(storage, base, id, key, readerPunct, punctFile) : null,
@@ -146,6 +149,7 @@ export function loadReaderFiles(
                 figFile ? getJson(storage, base, id, key, figFile) : null,
                 warpFile ? getJson(storage, base, id, key, warpFile) : null,
                 gapsFile ? getJson(storage, base, id, key, gapsFile) : null,
+                annotationFile ? getJson(storage, base, id, key, annotationFile) : null,
             ]);
             if (!char || (cordFile && !cord)) return null;
             return {
@@ -153,6 +157,7 @@ export function loadReaderFiles(
                 ...(figFile ? { fig: fig ?? null } : {}),
                 ...(warpFile ? { warp: warp ?? null } : {}),
                 ...(gapsFile ? { gaps: gaps ?? null } : {}),
+                ...(annotationFile ? { annotation: annotation ?? null } : {}),
                 ...(cordSkipped ? { cordSkipped: true } : {}),
             };
         })();

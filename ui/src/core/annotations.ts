@@ -1,0 +1,109 @@
+/**
+ * 标注层（guji-format spec/11，`NNN.annotation.json`）的阅读器适配。
+ * 标注是外挂在一段字上的标记（圈、八角书名框、方框），字本身仍是汉字；这里只取阅读器要用的字段。
+ */
+
+export interface AnnotationSpan {
+    key: string;
+    type: string;
+    kind: string;
+    role?: string;
+    text?: string;
+    anchor: { start: string; end: string };
+}
+
+const s = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+
+/** annotation.json 原样（或条目数组）→ 条目；缺锚点、缺类型的丢掉，不认识的 type 也留着（由使用方忽略） */
+export function adaptAnnotationJson(raw: unknown): AnnotationSpan[] {
+    const list: unknown[] = Array.isArray(raw)
+        ? raw
+        : raw && typeof raw === 'object' && Array.isArray((raw as { annotations?: unknown }).annotations)
+            ? (raw as { annotations: unknown[] }).annotations
+            : [];
+    const out: AnnotationSpan[] = [];
+    list.forEach((item, i) => {
+        if (!item || typeof item !== 'object') return;
+        const e = item as Record<string, unknown>;
+        const a = (e.anchor ?? {}) as Record<string, unknown>;
+        const start = s(a.start);
+        const end = s(a.end);
+        const type = s(e.type);
+        const kind = s(e.kind);
+        if (!start || !end || !type || !kind) return;
+        out.push({
+            key: s(e.id) ?? `n${i}`,
+            type,
+            kind,
+            ...(s(e.role) ? { role: s(e.role) } : {}),
+            ...(s(e.text) ? { text: s(e.text) } : {}),
+            anchor: { start, end },
+        });
+    });
+    return out;
+}
+
+/** 框在正文里的显示：八角书名框写 〔…〕，方框写 【…】；圈等其他形态不加括号（照原样显示字）。书名框里不再显示书名号 */
+export const FRAME_BRACKETS: Record<string, readonly [string, string]> = {
+    shuming: ['〔', '〕'],
+    square: ['【', '】'],
+};
+
+const BOOK_BRACKETS = new Set(['《', '》', '〈', '〉']);
+
+interface PunctLike { anchor: string; pos?: string; mark: string; kind?: string; id?: string }
+
+/**
+ * 把框的括号并进标点表（不改原数组）：
+ * - 框起点字之前加开括号，终点字之后加闭括号（紧挨字，在句读、引号之前）；
+ * - 书名框起止字上挂的书名号（《 在起点前、》 在终点后）去掉：有了框就不再显示书名号。
+ * 返回新数组；没有可用的框则原样返回。
+ */
+export function applyFrameBrackets<T extends PunctLike>(puncts: readonly T[], annotations: readonly AnnotationSpan[] | undefined): readonly T[] {
+    const frames = (annotations ?? []).filter((a) => a.type === 'frame' && FRAME_BRACKETS[a.kind]);
+    if (frames.length === 0) return puncts;
+    const dropBefore = new Set<string>();
+    const dropAfter = new Set<string>();
+    const addBefore = new Map<string, string[]>();
+    const addAfter = new Map<string, string[]>();
+    for (const f of frames) {
+        const [open, close] = FRAME_BRACKETS[f.kind];
+        if (f.kind === 'shuming') { dropBefore.add(f.anchor.start); dropAfter.add(f.anchor.end); }
+        (addBefore.get(f.anchor.start) ?? addBefore.set(f.anchor.start, []).get(f.anchor.start)!).push(open);
+        (addAfter.get(f.anchor.end) ?? addAfter.set(f.anchor.end, []).get(f.anchor.end)!).push(close);
+    }
+    const kept = puncts.filter((p) => {
+        if (p.kind != null && p.kind !== 'point') return true;
+        if (!BOOK_BRACKETS.has(p.mark)) return true;
+        return p.pos === 'before' ? !dropBefore.has(p.anchor) : !dropAfter.has(p.anchor);
+    });
+    // 开括号排在该字原有「前置标点」之后（贴着字），闭括号排在「后置标点」之前（贴着字）
+    const extra: T[] = [];
+    const lastBefore = new Map<string, number>();
+    kept.forEach((p, i) => { if ((p.kind == null || p.kind === 'point') && p.pos === 'before' && addBefore.has(p.anchor)) lastBefore.set(p.anchor, i); });
+    const firstAfter = new Map<string, number>();
+    kept.forEach((p, i) => { if ((p.kind == null || p.kind === 'point') && p.pos !== 'before' && addAfter.has(p.anchor) && !firstAfter.has(p.anchor)) firstAfter.set(p.anchor, i); });
+    const out: T[] = [];
+    kept.forEach((p, i) => {
+        if (firstAfter.get(p.anchor) === i && !(p.pos === 'before')) {
+            for (const m of addAfter.get(p.anchor) ?? []) out.push({ anchor: p.anchor, pos: 'after', mark: m, kind: 'point', id: `ann:${p.anchor}:c${m}` } as T);
+            addAfter.delete(p.anchor);
+        }
+        out.push(p);
+        if (lastBefore.get(p.anchor) === i) {
+            for (const m of addBefore.get(p.anchor) ?? []) out.push({ anchor: p.anchor, pos: 'before', mark: m, kind: 'point', id: `ann:${p.anchor}:o${m}` } as T);
+            addBefore.delete(p.anchor);
+        }
+    });
+    // 该字上原本没有前置／后置标点的：直接补
+    for (const [a, ms] of addBefore) for (const m of ms) extra.push({ anchor: a, pos: 'before', mark: m, kind: 'point', id: `ann:${a}:o${m}` } as T);
+    for (const [a, ms] of addAfter) for (const m of ms) extra.push({ anchor: a, pos: 'after', mark: m, kind: 'point', id: `ann:${a}:c${m}` } as T);
+    return out.concat(extra);
+}
+
+/** 书名框起点字的集合：这些位置上的书名实体不再画波浪线（框已标出书名） */
+export function framedBookStarts(annotations: readonly AnnotationSpan[] | undefined): ReadonlySet<string> {
+    const set = new Set<string>();
+    for (const a of annotations ?? []) if (a.type === 'frame' && a.kind === 'shuming') set.add(a.anchor.start);
+    return set;
+}

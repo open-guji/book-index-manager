@@ -153,6 +153,9 @@ export * from './components/Reader';
 export * from './components/EntityText';
 // 对读：punct.json 适配、cord 的 IIIF 册号（旧 pages.json 的 adaptGujiPages 已删，改用 adaptCharCord）
 export { adaptPunctJson, iiifVolumeOf } from './core/guji-pages';
+// 标注层（圈、八角书名框、方框；guji-format spec/11）
+export { adaptAnnotationJson, applyFrameBrackets } from './core/annotations';
+export type { AnnotationSpan } from './core/annotations';
 export type { PunctKind } from './core/guji-pages';
 export { headingsFromPunct, sanitizeHeadings, nestHeadings, headingKey, parseHeadingKey } from './core/text-headings';
 export type { TextHeading, HeadingNode } from './core/text-headings';

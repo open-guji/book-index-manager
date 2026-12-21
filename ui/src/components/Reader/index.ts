@@ -35,6 +35,7 @@ export type { GujiInteractiveReaderProps } from './GujiInteractiveReader';
 export { useChapterWarpData } from './useChapterWarpData';
 export type { ReaderWarpResolver } from './useChapterWarpData';
 export type { ReaderEntityResolver } from './useChapterEntities';
+export type { ReaderAnnotationResolver } from './useChapterAnnotations';
 
 // 阅读器插件接口（A41 迁移 P 线）
 export { mergeDecorations } from './plugins';
