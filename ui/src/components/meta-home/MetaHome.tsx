@@ -475,6 +475,11 @@ export interface MetaHomeViewProps {
     version?: React.ReactNode;
     repoUrl?: string;
     downloadHref?: string;
+    /**
+     * 分区数据还在取：只画页首（检索插槽、类型签、最近浏览），不画分区导航与各分区。
+     * 宿主在数据到手前传的是空数据，没有这个开关时会先画出「数据与授权」一块，数据一到上面一次长出整页分区，整页下推（正式站实测 CLS 0.80）。
+     */
+    loading?: boolean;
     className?: string;
 }
 
@@ -488,7 +493,7 @@ export const META_HOME_SECTION_IDS = {
  * 没有数据的分区整块不出，分区导航也跟着不列。不出大小标题和导语（用户 10-01）。
  */
 export function MetaHomeView({
-    sections, links, head, transport, catalogHref, collectionsHref, entitiesHref, version, repoUrl, downloadHref, className,
+    sections, links, head, transport, catalogHref, collectionsHref, entitiesHref, version, repoUrl, downloadHref, loading, className,
 }: MetaHomeViewProps) {
     const { t } = useI18n();
     const s = sections;
@@ -505,7 +510,7 @@ export function MetaHomeView({
         sites: s.sites.length > 0,
         data: true,
     };
-    const nav = (Object.keys(ids) as (keyof typeof ids)[]).filter((k) => has[k]);
+    const nav = loading ? [] : (Object.keys(ids) as (keyof typeof ids)[]).filter((k) => has[k]);
     const navText = (k: keyof typeof ids) => t(`metaHome.nav.${k}`);
     const more = (href: string | undefined, text: string) => (href ? <a className="bim-rh-more" href={href}>{text}</a> : undefined);
     return (
@@ -523,7 +528,7 @@ export function MetaHomeView({
                     <ul>{nav.map((k) => <li key={k}><a href={`#${ids[k]}`}>{navText(k)}</a></li>)}</ul>
                 </nav>
             )}
-            <div className="bim-rh-main">
+            {!loading && <div className="bim-rh-main">
                 {has.zhi && (
                     <ReadSection id={ids.zhi} title={navText('zhi')} sub={t('metaHome.zhiSub')}>
                         {s.shelf && s.shelf.items.length > 0 && (
@@ -581,7 +586,7 @@ export function MetaHomeView({
                 <ReadSection id={ids.data} title={navText('data')} sub={t('metaHome.dataSub')}>
                     <MetaDataLicense stats={s.stats} links={links} version={version} repoUrl={repoUrl} downloadHref={downloadHref} />
                 </ReadSection>
-            </div>
+            </div>}
         </div>
     );
 }
