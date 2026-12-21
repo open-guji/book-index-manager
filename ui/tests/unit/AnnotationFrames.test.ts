@@ -49,4 +49,16 @@ describe('标注层：框的括号', () => {
         ).map((p) => `${p.anchor}|${p.pos}|${p.mark}`);
         expect(out.sort()).toEqual(['21:3:2b|after|〕', '21:3:5a|before|〔'].sort());
     });
+    it('同页同 fid 的几条并成一个框（cv 的 fid）', () => {
+        const m = adaptAnnotationJson({
+            annotations: [
+                { id: 'a', type: 'frame', kind: 'shuming', fid: 3, anchor: { start: '21:3:5a', end: '21:3:6a' }, text: '左傳成' },
+                { id: 'b', type: 'frame', kind: 'shuming', fid: 3, anchor: { start: '21:3:1b', end: '21:3:2b' }, text: '十年' },
+                { id: 'c', type: 'frame', kind: 'shuming', fid: 3, anchor: { start: '22:1:1a', end: '22:1:2a' } },
+            ],
+        });
+        expect(m.map((x) => x.key)).toEqual(['a', 'c']);
+        expect(m[0].parts).toEqual([{ start: '21:3:1b', end: '21:3:2b' }]);
+        expect(m[0].text).toBe('左傳成十年');
+    });
 });

@@ -12,6 +12,8 @@ export interface AnnotationSpan {
     anchor: { start: string; end: string };
     /** 跨行／跨列断开的框：第一片是 `anchor`，其余片按读序依次列在这里（框是同一个，只是被版面隔成几段） */
     parts?: { start: string; end: string }[];
+    /** 页内框号（cv frame_detect 的 fid）：同页同 fid 的各条是同一个框的几片，适配时并成一条（首片为 anchor，其余进 parts） */
+    fid?: number;
 }
 
 const s = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
@@ -50,8 +52,24 @@ export function adaptAnnotationJson(raw: unknown): AnnotationSpan[] {
             ...(s(e.text) ? { text: s(e.text) } : {}),
             anchor: { start, end },
             ...(parts.length ? { parts } : {}),
+            ...(typeof e.fid === 'number' ? { fid: e.fid } : {}),
         });
     });
+    return mergeByFid(out);
+}
+
+/** 同页同 fid（且同 type／kind）的各条并成一条：按文件里的顺序，第一条当首片，其余片进 parts */
+function mergeByFid(list: AnnotationSpan[]): AnnotationSpan[] {
+    const heads = new Map<string, AnnotationSpan>();
+    const out: AnnotationSpan[] = [];
+    for (const a of list) {
+        if (a.fid == null) { out.push(a); continue; }
+        const k = `${a.type}|${a.kind}|${a.anchor.start.split(':')[0]}|${a.fid}`;
+        const head = heads.get(k);
+        if (!head) { heads.set(k, a); out.push(a); continue; }
+        head.parts = [...(head.parts ?? []), a.anchor, ...(a.parts ?? [])];
+        if (a.text) head.text = (head.text ?? '') + a.text;
+    }
     return out;
 }
 
