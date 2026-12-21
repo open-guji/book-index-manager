@@ -611,7 +611,11 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
     useEffect(() => { sawImagesRef.current = false; }, [id]);
     const waitingImages = images.loading || (isDuiduChapter(chapterMeta) && warpLoading && !warpData);
     const keepImgPanel = sawImagesRef.current && waitingImages;
-    const switchingImages = keepImgPanel;
+    // 对读章（章条目声明了逐字文本与像素框）的书影栏几乎必有：对读数据还在路上时先把栏占位撑开（宽屏、宿主没明说关），
+    // 数据到了正文画进来、栏里换成书影，正文不再横向挪动（正式站实测书影栏晚弹开，正文被推窄，CLS 0.54）。
+    // GUJI-181 的「首次进入不撑开」只对没有对读声明的书保留（没书影的书会开一下又收）。
+    const reservePanel = wideForCord && isDuiduChapter(chapterMeta) && warpLoading && !warpData && imagePanel !== 'closed';
+    const switchingImages = keepImgPanel || reservePanel;
     const entitySpans = useChapterEntities(resolveEntities ?? selfEntities, effectiveChapter ?? null, resolveCtx, id);
     const annotationSpans = useChapterAnnotations(resolveAnnotations ?? selfAnnotations, effectiveChapter ?? null, resolveCtx, id);
     // 专名号：用户没选过（properNameMode==null）时，本章有专名层数据就默认 full（没有就 off，不画空线）；选过就照用户的
@@ -1099,7 +1103,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
             // 正文列横移两次（CLS 0.14，线上实测）；有书影的书等拿到图（hasImages）再开，开的次数不变
             renderImageOverlay={renderImageOverlay}
             gaps={gapList}
-            imagePanel={warpData || keepImgPanel ? 'open' : imagePanel}
+            imagePanel={warpData || keepImgPanel || reservePanel ? 'open' : imagePanel}
             imagesLoading={switchingImages}
             isWarpMode={!!warpData}
             showPreserveMargins={!trimmed}

@@ -239,3 +239,18 @@ describe('样式', () => {
         expect(META_HOME_CSS).toMatch(/\.bim-mh-tl-axis \{[^}]*border-top: var\(--bim-fr-axis-bd/);
     });
 });
+
+describe('MetaHomeView · loading（分区数据还在取）', () => {
+    it('只画页首：不出分区导航与各分区，也不先画「数据与授权」；取到后（loading 去掉）整页分区出现', () => {
+        const head = <input aria-label="检索" />;
+        const { container, rerender } = render(<MetaHomeView sections={EMPTY} head={head} loading />);
+        expect(screen.getByLabelText('检索')).toBeInTheDocument();
+        expect(container.querySelector('.bim-rh-main')).toBeNull();
+        expect(container.querySelector('.bim-rh-secnav')).toBeNull();
+        expect(container.querySelector('#data')).toBeNull();
+        rerender(<MetaHomeView sections={S} head={head} />);
+        expect(container.querySelector('.bim-rh-main')).not.toBeNull();
+        expect(container.querySelector('#data')).not.toBeNull();
+    });
+});
+
