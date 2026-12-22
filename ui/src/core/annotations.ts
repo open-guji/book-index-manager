@@ -86,23 +86,58 @@ interface PunctLike { anchor: string; pos?: string; mark: string; kind?: string;
 /**
  * 把框的括号并进标点表（不改原数组）：
  * - 框起点字之前加开括号，终点字之后加闭括号（紧挨字，在句读、引号之前）；
- * - 书名框起止字上挂的书名号（《 在起点前、》 在终点后）去掉：有了框就不再显示书名号。
+ * - 书名框里的书名号：框恰好是「一对《》」（起点字前一个《、终点字后一个》、框内没有别的书名号）时去掉，有了框就不再显示书名号；
+ *   框内还有别的书名号（一框两书名、书名＋篇名，或框里带作者名）时全部保留，只加〔〕，否则里面的》《会落单。
+ * 判断框内有没有别的书名号要知道读序，调用方传 charOrder（格 id → 读序号）；不传就退回「一律去掉每片两端的书名号」的旧做法。
  * 返回新数组；没有可用的框则原样返回。
  */
-export function applyFrameBrackets<T extends PunctLike>(puncts: readonly T[], annotations: readonly AnnotationSpan[] | undefined): readonly T[] {
+export function applyFrameBrackets<T extends PunctLike>(
+    puncts: readonly T[],
+    annotations: readonly AnnotationSpan[] | undefined,
+    charOrder?: ReadonlyMap<string, number>,
+): readonly T[] {
     const frames = (annotations ?? []).filter((a) => a.type === 'frame' && FRAME_BRACKETS[a.kind]);
     if (frames.length === 0) return puncts;
     const dropBefore = new Set<string>();
     const dropAfter = new Set<string>();
     const addBefore = new Map<string, string[]>();
     const addAfter = new Map<string, string[]>();
+    // 书名号的边界位置：《 在 before 字之前＝边界 i，》 在 after 字之后＝边界 i+1（i 为读序号）
+    const bookMarks: { b: number; mark: string; anchor: string; pos?: string }[] = [];
+    if (charOrder) {
+        for (const p of puncts) {
+            if ((p.kind != null && p.kind !== 'point') || !BOOK_BRACKETS.has(p.mark)) continue;
+            const i = charOrder.get(p.anchor);
+            if (i != null) bookMarks.push({ b: p.pos === 'before' ? i : i + 1, mark: p.mark, anchor: p.anchor, pos: p.pos });
+        }
+    }
     for (const f of frames) {
         const [open, close] = FRAME_BRACKETS[f.kind];
-        // 多片的框：每片的起止字都去书名号，但开括号只在第一片之前、闭括号只在最后一片之后
+        // 多片的框：开括号只在第一片之前、闭括号只在最后一片之后
         const pieces = [f.anchor, ...(f.parts ?? [])];
         const first = pieces[0].start;
         const last = pieces[pieces.length - 1].end;
-        if (f.kind === 'shuming') for (const pc of pieces) { dropBefore.add(pc.start); dropAfter.add(pc.end); }
+        if (f.kind === 'shuming') {
+            let exactPair = true;
+            if (charOrder) {
+                const idx = pieces.map((pc) => [charOrder.get(pc.start), charOrder.get(pc.end)] as const);
+                if (idx.some(([a, b]) => a == null || b == null)) exactPair = false;
+                else {
+                    // 框盖住的边界：每片 (start, end+1) 的两端含在内；整框起止边界记为 lo／hi
+                    const lo = idx[0][0]!;
+                    const hi = idx[idx.length - 1][1]! + 1;
+                    // 起点处的》（上一书名的收尾）、终点处的《（下一书名的开头）属于框外，不算
+                    const inFrame = bookMarks.filter((m) => idx.some(([a, b]) => m.b >= a! && m.b <= b! + 1)
+                        && !(m.mark === '》' && m.b === lo) && !(m.mark === '《' && m.b === hi));
+                    const opens = inFrame.filter((m) => m.mark === '《');
+                    const closes = inFrame.filter((m) => m.mark === '》');
+                    exactPair = inFrame.length === 2 && opens.length === 1 && closes.length === 1 && opens[0].b === lo && closes[0].b === hi;
+                }
+            }
+            // 有读序时只认整框的起止字；没有读序（旧做法）每片两端都去
+            if (exactPair) for (const pc of (charOrder ? pieces.slice(0, 1) : pieces)) dropBefore.add(pc.start);
+            if (exactPair) for (const pc of (charOrder ? pieces.slice(-1) : pieces)) dropAfter.add(pc.end);
+        }
         (addBefore.get(first) ?? addBefore.set(first, []).get(first)!).push(open);
         (addAfter.get(last) ?? addAfter.set(last, []).get(last)!).push(close);
     }
@@ -114,14 +149,22 @@ export function applyFrameBrackets<T extends PunctLike>(puncts: readonly T[], an
     // 开括号排在该字原有「前置标点」之后（贴着字），闭括号排在「后置标点」之前（贴着字）
     const extra: T[] = [];
     const lastBefore = new Map<string, number>();
-    kept.forEach((p, i) => { if ((p.kind == null || p.kind === 'point') && p.pos === 'before' && addBefore.has(p.anchor)) lastBefore.set(p.anchor, i); });
+    // 括号在引号之内、书名号之外：〔《…》〕，所以保留下来的书名号不当「贴字」的标点
+    kept.forEach((p, i) => { if ((p.kind == null || p.kind === 'point') && p.pos === 'before' && !BOOK_BRACKETS.has(p.mark) && addBefore.has(p.anchor)) lastBefore.set(p.anchor, i); });
+    // 该字上只有书名号（没有引号）：开括号排在这些书名号之前
+    const firstBook = new Map<string, number>();
+    kept.forEach((p, i) => { if ((p.kind == null || p.kind === 'point') && p.pos === 'before' && addBefore.has(p.anchor) && !lastBefore.has(p.anchor) && !firstBook.has(p.anchor)) firstBook.set(p.anchor, i); });
     const firstAfter = new Map<string, number>();
-    kept.forEach((p, i) => { if ((p.kind == null || p.kind === 'point') && p.pos !== 'before' && addAfter.has(p.anchor) && !firstAfter.has(p.anchor)) firstAfter.set(p.anchor, i); });
+    kept.forEach((p, i) => { if ((p.kind == null || p.kind === 'point') && p.pos !== 'before' && !BOOK_BRACKETS.has(p.mark) && addAfter.has(p.anchor) && !firstAfter.has(p.anchor)) firstAfter.set(p.anchor, i); });
     const out: T[] = [];
     kept.forEach((p, i) => {
         if (firstAfter.get(p.anchor) === i && !(p.pos === 'before')) {
             for (const m of addAfter.get(p.anchor) ?? []) out.push({ anchor: p.anchor, pos: 'after', mark: m, kind: 'point', id: `ann:${p.anchor}:c${m}` } as T);
             addAfter.delete(p.anchor);
+        }
+        if (firstBook.get(p.anchor) === i) {
+            for (const m of addBefore.get(p.anchor) ?? []) out.push({ anchor: p.anchor, pos: 'before', mark: m, kind: 'point', id: `ann:${p.anchor}:o${m}` } as T);
+            addBefore.delete(p.anchor);
         }
         out.push(p);
         if (lastBefore.get(p.anchor) === i) {
