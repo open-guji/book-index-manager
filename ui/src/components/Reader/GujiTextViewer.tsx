@@ -443,6 +443,21 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     return map;
   }, [entities, charOrder, charIndex]);
 
+  // 圈（frame kind=circle，如字头旁的「圈增」「圈十五」）：圈内的字画一圈，单字成圆、多字成药丸形（首字左圆、末字右圆）。字本身不变，复制仍是汉字
+  const ringOfChar = useMemo(() => {
+    const map = new Map<string, RingPos>();
+    for (const a of annotations ?? []) {
+      if (a.type !== 'frame' || a.kind !== 'circle') continue;
+      for (const pc of [a.anchor, ...(a.parts ?? [])]) {
+        const i = charIndex.get(pc.start);
+        const j = charIndex.get(pc.end);
+        if (i === undefined || j === undefined || j < i) continue;
+        for (let k = i; k <= j; k++) map.set(charOrder[k], i === j ? 'o' : k === i ? 'f' : k === j ? 'l' : 'm');
+      }
+    }
+    return map;
+  }, [annotations, charOrder, charIndex]);
+
   // 地址 `#e=<实体id[,…]>`（「古籍中的出处」按章跳来）：本章提到这些实体的各处，按字序排好的 [起, 止] 字序区间。
   // 整个专名、合称里的一个、拆分复合名的片段都算；同一区间只记一次
   const mentionIds = useMemo(() => {
@@ -851,6 +866,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
             markOpts={markOpts}
             plainBooks={plainBooks}
             framedStarts={framedStarts}
+            ringOfChar={ringOfChar}
             selected={selectedByPage.get(pGroup.page) ?? NO_SELECTION}
             decorations={decoByPage.get(pGroup.page)}
             entityOfChar={entityOfChar}
@@ -1094,9 +1110,11 @@ function ReflowBlock({ heading, children }: { heading?: ReflowHeading; children:
   );
 }
 
+type RingPos = 'o' | 'f' | 'm' | 'l';
+
 /** 一页正文。memo：翻页、悬停、选中别页的字都不会让它重渲染 */
 const PageSection = React.memo(function PageSection({
-  pGroup, first, pageBreaks, markOpts, plainBooks, framedStarts, selected, decorations, entityOfChar, entityLoader, convert, buildHref, handlers, charCount, pageStarts, figures, figUrl,
+  pGroup, first, pageBreaks, markOpts, plainBooks, framedStarts, ringOfChar, selected, decorations, entityOfChar, entityLoader, convert, buildHref, handlers, charCount, pageStarts, figures, figUrl,
 }: {
   pGroup: ReflowPage;
   first: boolean;
@@ -1105,6 +1123,8 @@ const PageSection = React.memo(function PageSection({
   plainBooks: boolean;
   /** 书名框起点字：这里起的书名实体不画波浪线 */
   framedStarts: ReadonlySet<string>;
+  /** 圈内的字：字 id → 圈里的位置（o 单字、f 首、m 中、l 末） */
+  ringOfChar: ReadonlyMap<string, RingPos>;
   selected: ReadonlySet<string>;
   decorations?: ReadonlyMap<string, CellDecoration>;
   entityOfChar: Map<string, EntitySpan>;
@@ -1226,8 +1246,9 @@ const PageSection = React.memo(function PageSection({
                     data-page-start={pageStarts.get(ch.id)}
                     {...decoAttrs(decorations?.get(ch.id))}
                     style={decoStyle(decorations?.get(ch.id))}
-                    className={`guji-text-char${decoClass(decorations?.get(ch.id))}${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${ch.lacuna || (ch.pending && ch.char === '□') ? ' is-lacuna' : ''}${ch.unk ? ' is-unk' : ''}${ch.pending ? ' is-pending' : ''}${ch.lacuna && ch.guess_c ? ' has-guess' : ''}${ch.guess ? ' is-guess' : ''}${ch.zi ? ' is-zi' : ''}${start?.raised ? ' is-raised' : ''}`}
+                    className={`guji-text-char${decoClass(decorations?.get(ch.id))}${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${ch.lacuna || (ch.pending && ch.char === '□') ? ' is-lacuna' : ''}${ch.unk ? ' is-unk' : ''}${ch.pending ? ' is-pending' : ''}${ch.lacuna && ch.guess_c ? ' has-guess' : ''}${ch.guess ? ' is-guess' : ''}${ch.zi ? ' is-zi' : ''}${ringOfChar.has(ch.id) ? ' is-ring' : ''}${start?.raised ? ' is-raised' : ''}`}
                     data-raised={start?.raised || undefined}
+                    data-ring={ringOfChar.get(ch.id)}
                     data-guji-guess={ch.lacuna && ch.guess_c ? ch.guess_c : undefined}
                     title={decorations?.get(ch.id)?.title ?? (ch.unk ? t('reader.unkChar', { label: convert ? convert(ch.unk) : ch.unk }) : ch.pending ? t('reader.pendingReason', { label: convert ? convert(pendingReasonLabel(ch.pending)) : pendingReasonLabel(ch.pending) }) : ch.lacuna ? (ch.guess_c ? t('reader.lacunaGuess', { guess: convert ? convert(ch.guess_c) : ch.guess_c }) : t('detail.lacuna')) : ch.zi ? t('detail.composedChar', { label: ch.zi }) : ch.guess ? t('reader.charGuess') : undefined)}
                   >
