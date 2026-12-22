@@ -33,3 +33,25 @@ describe('阅读器：书名框', () => {
         expect(t).not.toMatch(/[《》]/);
     });
 });
+
+describe('阅读器：圈', () => {
+    const ring = adaptAnnotationJson({ annotations: [{ id: 'r1', type: 'frame', kind: 'circle', role: 'stroke_count', anchor: { start: '3:1:2', end: '3:1:3' } }, { id: 'r2', type: 'frame', kind: 'circle', role: 'zeng', anchor: { start: '3:1:6', end: '3:1:6' } }] });
+    const rings = (annotations?: any) => {
+        const { container } = render(
+            <LocaleProvider locale="zh-Hant">
+                <GujiTextViewer pageData={pages[0] as any} pages={pages as any} punctuations={puncts} annotations={annotations} selectedCharIds={new Set()} />
+            </LocaleProvider>,
+        );
+        return Array.from(container.querySelectorAll('span.is-ring')).map((e) => `${e.textContent}:${e.getAttribute('data-ring')}`);
+    };
+    it('没有标注层：不画圈', () => expect(rings()).toEqual([]));
+    it('圈内的字画圈：单字 o，多字首 f 末 l；字本身不变', () => expect(rings(ring)).toEqual(['韻:f', '同:l', '切:o']));
+    it('圈不加括号、不动书名号', () => {
+        const { container } = render(
+            <LocaleProvider locale="zh-Hant">
+                <GujiTextViewer pageData={pages[0] as any} pages={pages as any} punctuations={puncts} annotations={ring} selectedCharIds={new Set()} />
+            </LocaleProvider>,
+        );
+        expect(container.textContent).toContain('《廣韻》，');
+    });
+});

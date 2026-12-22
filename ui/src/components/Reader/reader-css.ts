@@ -674,6 +674,11 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
 }
 /* 原件字级旁注（guji-format spec/02 §4.3–4.4，overview#517）：缺字段时一个类都不带，渲染与旧版一致 */
 .guji-text-char.is-solo { font-size: 0.8em; opacity: 0.9; } /* 单行小注：和夹注同样缩小，但不是双行 */
+.guji-text-char.is-ring { border: 1px solid currentColor; padding: 0 0.12em; margin: 0 0.06em; } /* 圈（标注层 frame/circle）：单字成圆，多字成药丸形 */
+.guji-text-char.is-ring[data-ring="o"] { border-radius: 50%; }
+.guji-text-char.is-ring[data-ring="f"] { border-radius: 999px 0 0 999px; border-right: 0; margin-right: 0; padding-right: 0.04em; }
+.guji-text-char.is-ring[data-ring="m"] { border-radius: 0; border-left: 0; border-right: 0; margin: 0; padding: 0 0.04em; }
+.guji-text-char.is-ring[data-ring="l"] { border-radius: 0 999px 999px 0; border-left: 0; margin-left: 0; padding-left: 0.04em; }
 .guji-text-char.is-lacuna { color: ${bim('meta-fg')}; border: 1px dashed currentColor; border-radius: 2px; padding: 0 0.08em; } /* 阙文：虚线框□ */
 .guji-text-char.is-pending { cursor: help; text-decoration: underline dotted; text-underline-offset: 0.2em; } /* 待审格（char v0.4 pending_reason）：机器给了字的加点线下划线，没给字的同阙文虚线框；悬停出原因 */
 .guji-text-char.is-unk { color: ${bim('meta-fg')}; border: 1px dashed currentColor; border-radius: 2px; padding: 0 0.08em; cursor: help; } /* 无法识别字（char v0.5 unk）：显示「？」，虚线框，悬停出部件描述 */
