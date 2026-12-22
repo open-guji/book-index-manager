@@ -679,6 +679,52 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
 .guji-text-char.is-ring[data-ring="f"] { border-radius: 999px 0 0 999px; border-right: 0; margin-right: 0; padding-right: 0.04em; }
 .guji-text-char.is-ring[data-ring="m"] { border-radius: 0; border-left: 0; border-right: 0; margin: 0; padding: 0 0.04em; }
 .guji-text-char.is-ring[data-ring="l"] { border-radius: 0 999px 999px 0; border-left: 0; margin-left: 0; padding-left: 0.04em; }
+/* 画框模式（frameStyle=box）：书名框（八角，切角）与方框（直角）。每字自带上下边线；首字补左边、末字补右边，行首行尾断开处不封口。
+   线、切角都用 background 画（颜色取字色），不占位、不影响选字复制。--bx＝切角边长 */
+.guji-text-char.is-box { --bx: 0.28em; --bl: currentColor; padding: 0 0.04em; background-repeat: no-repeat; box-decoration-break: clone; }
+.guji-text-char.is-box[data-box="q"] { --bx: 0em; }
+.guji-text-char.is-box { background-image: linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl)); background-size: 100% 1px, 100% 1px; background-position: 0 0, 0 100%; }
+.guji-text-char.is-box[data-boxp="f"], .guji-text-char.is-box[data-boxp="o"] { padding-left: 0.2em; }
+.guji-text-char.is-box[data-boxp="l"], .guji-text-char.is-box[data-boxp="o"] { padding-right: 0.2em; }
+.guji-text-char.is-box[data-box="q"][data-boxp="f"], .guji-text-char.is-box[data-box="q"][data-boxp="o"] {
+  background-image: linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl));
+  background-size: 100% 1px, 100% 1px, 1px 100%; background-position: 0 0, 0 100%, 0 0;
+}
+.guji-text-char.is-box[data-box="q"][data-boxp="l"], .guji-text-char.is-box[data-box="q"][data-boxp="o"] {
+  background-image: linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl));
+  background-size: 100% 1px, 100% 1px, 1px 100%; background-position: 0 0, 0 100%, 100% 0;
+}
+.guji-text-char.is-box[data-box="q"][data-boxp="o"] {
+  background-image: linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl));
+  background-size: 100% 1px, 100% 1px, 1px 100%, 1px 100%; background-position: 0 0, 0 100%, 0 0, 100% 0;
+}
+/* 八角：左端（首字）上下两个切角 + 竖边；右端（末字）同理；单字两端都有。上下横边缩进一个切角，接在斜边上 */
+.guji-text-char.is-box[data-box="s"][data-boxp="f"] {
+  background-image:
+    linear-gradient(to bottom right, transparent calc(50% - 0.6px), var(--bl) calc(50% - 0.6px), var(--bl) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+    linear-gradient(to top right, transparent calc(50% - 0.6px), var(--bl) calc(50% - 0.6px), var(--bl) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+    linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl));
+  background-size: var(--bx) var(--bx), var(--bx) var(--bx), calc(100% - var(--bx)) 1px, calc(100% - var(--bx)) 1px, 1px calc(100% - 2 * var(--bx));
+  background-position: 0 0, 0 100%, 100% 0, 100% 100%, 0 var(--bx);
+}
+.guji-text-char.is-box[data-box="s"][data-boxp="l"] {
+  background-image:
+    linear-gradient(to top right, transparent calc(50% - 0.6px), var(--bl) calc(50% - 0.6px), var(--bl) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+    linear-gradient(to bottom right, transparent calc(50% - 0.6px), var(--bl) calc(50% - 0.6px), var(--bl) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+    linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl));
+  background-size: var(--bx) var(--bx), var(--bx) var(--bx), calc(100% - var(--bx)) 1px, calc(100% - var(--bx)) 1px, 1px calc(100% - 2 * var(--bx));
+  background-position: 100% 0, 100% 100%, 0 0, 0 100%, 100% var(--bx);
+}
+.guji-text-char.is-box[data-box="s"][data-boxp="o"] {
+  background-image:
+    linear-gradient(to bottom right, transparent calc(50% - 0.6px), var(--bl) calc(50% - 0.6px), var(--bl) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+    linear-gradient(to top right, transparent calc(50% - 0.6px), var(--bl) calc(50% - 0.6px), var(--bl) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+    linear-gradient(to top right, transparent calc(50% - 0.6px), var(--bl) calc(50% - 0.6px), var(--bl) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+    linear-gradient(to bottom right, transparent calc(50% - 0.6px), var(--bl) calc(50% - 0.6px), var(--bl) calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+    linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl)), linear-gradient(var(--bl), var(--bl));
+  background-size: var(--bx) var(--bx), var(--bx) var(--bx), var(--bx) var(--bx), var(--bx) var(--bx), calc(100% - 2 * var(--bx)) 1px, calc(100% - 2 * var(--bx)) 1px, 1px calc(100% - 2 * var(--bx)), 1px calc(100% - 2 * var(--bx));
+  background-position: 0 0, 0 100%, 100% 0, 100% 100%, var(--bx) 0, var(--bx) 100%, 0 var(--bx), 100% var(--bx);
+}
 .guji-text-char.is-lacuna { color: ${bim('meta-fg')}; border: 1px dashed currentColor; border-radius: 2px; padding: 0 0.08em; } /* 阙文：虚线框□ */
 .guji-text-char.is-pending { cursor: help; text-decoration: underline dotted; text-underline-offset: 0.2em; } /* 待审格（char v0.4 pending_reason）：机器给了字的加点线下划线，没给字的同阙文虚线框；悬停出原因 */
 .guji-text-char.is-unk { color: ${bim('meta-fg')}; border: 1px dashed currentColor; border-radius: 2px; padding: 0 0.08em; cursor: help; } /* 无法识别字（char v0.5 unk）：显示「？」，虚线框，悬停出部件描述 */

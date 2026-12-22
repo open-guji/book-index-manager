@@ -87,9 +87,11 @@ interface PunctLike { anchor: string; pos?: string; mark: string; kind?: string;
  * 把框的括号并进标点表（不改原数组）：
  * - 框起点字之前加开括号，终点字之后加闭括号（紧挨字，在句读、引号之前）；
  * - 书名框起止字上挂的书名号（《 在起点前、》 在终点后）去掉：有了框就不再显示书名号。
+ * - `opts.brackets=false`（画框模式，框由样式画出）：不加括号，书名号照样去掉。
  * 返回新数组；没有可用的框则原样返回。
  */
-export function applyFrameBrackets<T extends PunctLike>(puncts: readonly T[], annotations: readonly AnnotationSpan[] | undefined): readonly T[] {
+export function applyFrameBrackets<T extends PunctLike>(puncts: readonly T[], annotations: readonly AnnotationSpan[] | undefined, opts: { brackets?: boolean } = {}): readonly T[] {
+    const brackets = opts.brackets !== false;
     const frames = (annotations ?? []).filter((a) => a.type === 'frame' && FRAME_BRACKETS[a.kind]);
     if (frames.length === 0) return puncts;
     const dropBefore = new Set<string>();
@@ -103,6 +105,7 @@ export function applyFrameBrackets<T extends PunctLike>(puncts: readonly T[], an
         const first = pieces[0].start;
         const last = pieces[pieces.length - 1].end;
         if (f.kind === 'shuming') for (const pc of pieces) { dropBefore.add(pc.start); dropAfter.add(pc.end); }
+        if (!brackets) continue;
         (addBefore.get(first) ?? addBefore.set(first, []).get(first)!).push(open);
         (addAfter.get(last) ?? addAfter.set(last, []).get(last)!).push(close);
     }

@@ -55,3 +55,31 @@ describe('阅读器：圈', () => {
         expect(container.textContent).toContain('《廣韻》，');
     });
 });
+
+describe('阅读器：画框模式', () => {
+    const boxes = (annotations: any, frameStyle: 'box' | 'bracket') => {
+        const { container } = render(
+            <LocaleProvider locale="zh-Hant">
+                <GujiTextViewer pageData={pages[0] as any} pages={pages as any} punctuations={puncts} annotations={annotations} frameStyle={frameStyle} selectedCharIds={new Set()} />
+            </LocaleProvider>,
+        );
+        return { text: container.textContent ?? '', boxes: Array.from(container.querySelectorAll('span.is-box')).map((e) => `${e.textContent}:${e.getAttribute('data-box')}${e.getAttribute('data-boxp')}`) };
+    };
+    it('box：不加〔〕、不显示书名号，框内字带首末位置', () => {
+        const r = boxes(frame, 'box');
+        expect(r.text).not.toMatch(/[〔〕《》]/);
+        expect(r.text).toContain('廣韻，');
+        expect(r.boxes).toEqual(['廣:sf', '韻:sl']);
+    });
+    it('bracket（缺省）：照旧〔〕，不画框', () => {
+        const r = boxes(frame, 'bracket');
+        expect(r.text).toContain('〔廣韻〕，');
+        expect(r.boxes).toEqual([]);
+    });
+    it('单字框 o；多片的框只在首片首字、末片末字封口', () => {
+        const one = adaptAnnotationJson({ annotations: [{ id: 'a', type: 'frame', kind: 'shuming', anchor: { start: '3:1:1', end: '3:1:1' } }] });
+        expect(boxes(one, 'box').boxes).toEqual(['集:so']);
+        const parts = adaptAnnotationJson({ annotations: [{ id: 'b', type: 'frame', kind: 'shuming', anchor: { start: '3:1:1', end: '3:1:2' }, parts: [{ start: '3:1:4', end: '3:1:5' }] }] });
+        expect(boxes(parts, 'box').boxes).toEqual(['集:sf', '韻:sm', '廣:sm', '韻:sl']);
+    });
+});

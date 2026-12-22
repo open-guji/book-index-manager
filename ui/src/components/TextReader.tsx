@@ -1271,6 +1271,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
                         showPunctuation={showPunctuation}
                         entities={drawnEntities}
                         annotations={annotationSpans}
+                        frameStyle={prefs.frameStyle}
                         entityTransport={transport}
                         onEntityNavigate={onEntityNavigate}
                         onVisiblePageChange={handleVisiblePage}

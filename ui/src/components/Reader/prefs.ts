@@ -63,6 +63,8 @@ export interface ReaderPrefs {
     pageIndicatorY: number;
     /** 书名标法：波浪线／书名号（L1／L3 接线） */
     bookTitleStyle: BookTitleStyle;
+    /** 标注层的框怎么显示：bracket＝〔书名〕【方框】括号；box＝按原书画出边框（八角书名框带切角） */
+    frameStyle: 'bracket' | 'box';
     /** 书名是否标注（独立于专名号档） */
     showWorks: boolean;
     /** 引号样式（后续道接线） */
@@ -89,6 +91,7 @@ export const DEFAULT_READER_PREFS: ReaderPrefs = {
     pageBreaks: false,
     pageIndicatorY: 0.33,
     bookTitleStyle: 'bracket',
+    frameStyle: 'bracket',
     showWorks: true,
     quoteStyle: 'original',
     scriptMode: null,
@@ -128,6 +131,7 @@ export function loadReaderPrefs(): ReaderPrefs {
         if (typeof p.pageIndicatorY === 'number' && Number.isFinite(p.pageIndicatorY)
             && p.pageIndicatorY >= PAGE_INDICATOR_Y_RANGE[0] && p.pageIndicatorY <= PAGE_INDICATOR_Y_RANGE[1]) out.pageIndicatorY = p.pageIndicatorY;
         if (v2 && (p.bookTitleStyle === 'wavy' || p.bookTitleStyle === 'bracket')) out.bookTitleStyle = p.bookTitleStyle;
+        if (p.frameStyle === 'box') out.frameStyle = 'box';
         if (p.showWorks === false) out.showWorks = false;
         if (p.quoteStyle === 'modern' || p.quoteStyle === 'classic') out.quoteStyle = p.quoteStyle;
         if (p.scriptMode === 'orig' || p.scriptMode === 'hant' || p.scriptMode === 'hans') out.scriptMode = p.scriptMode;
