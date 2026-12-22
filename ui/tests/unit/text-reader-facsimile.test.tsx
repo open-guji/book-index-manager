@@ -105,10 +105,10 @@ async function setup() {
 }
 
 describe('TextReader 对读书影翻页 · 无字页', () => {
-    it('起始页是第一个有字的页；正文里只有有字的页', async () => {
+    it('起始页是第一个有字的页；正文里章首的无字页不出、中间的无字页（第 5 页）出占位', async () => {
         const { container } = await setup();
         await waitFor(() => expect(wp()).toBe('3'), { timeout: 5000 });
-        expect(Array.from(container.querySelectorAll('[data-page-section]')).map(e => e.getAttribute('data-page-section'))).toEqual(['3', '4', '6']);
+        expect(Array.from(container.querySelectorAll('[data-page-section]')).map(e => e.getAttribute('data-page-section'))).toEqual(['3', '4', '5', '6']);
     });
 
     it('「‹」翻到书脊签、封面签条（第 1、2 页），「›」走过空白页（第 5 页）；无字页只有书影、没有字框', async () => {

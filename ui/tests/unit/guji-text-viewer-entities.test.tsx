@@ -140,7 +140,7 @@ describe('GujiTextViewer 标点的前后位置（pos）', () => {
 });
 
 describe('GujiTextViewer 无字页', () => {
-    it('columns 为空的页（只有书影）不进正文：没有页分隔、没有空段落', () => {
+    it('columns 为空的页：章首的不进正文；中间的只有占位条，没有空段落', () => {
         const pages: any[] = [
             { page: 1, columns: [] },
             { page: 3, columns: [{ col: 1, chars: chars(3, 1, '漢書') }] },
@@ -152,7 +152,8 @@ describe('GujiTextViewer 无字页', () => {
                 <GujiTextViewer pageData={{ page_id: 'vol:3', columns: [] } as any} pages={pages} selectedCharIds={new Set()} />
             </LocaleProvider>,
         );
-        expect(Array.from(container.querySelectorAll('[data-page-section]')).map(e => e.getAttribute('data-page-section'))).toEqual(['3', '5']);
+        expect(Array.from(container.querySelectorAll('[data-page-section]')).map(e => e.getAttribute('data-page-section'))).toEqual(['3', '4', '5']);
+        expect(container.querySelector('[data-page-section="4"]')?.hasAttribute('data-empty-page')).toBe(true);
         expect(container.querySelectorAll('p').length).toBe(2);
     });
 });
