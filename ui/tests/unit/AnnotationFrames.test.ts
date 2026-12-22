@@ -61,4 +61,36 @@ describe('标注层：框的括号', () => {
         expect(m[0].parts).toEqual([{ start: '21:3:1b', end: '21:3:2b' }]);
         expect(m[0].text).toBe('左傳成十年');
     });
+
+    describe('框内书名号不成整对时保留', () => {
+        // 读序：1:1:1 … 1:1:6
+        const order = new Map(['1', '2', '3', '4', '5', '6'].map((n, i) => [`1:1:${n}`, i]));
+        const frame = (s: string, e: string) => adaptAnnotationJson({ annotations: [{ id: 'f', type: 'frame', kind: 'shuming', anchor: { start: `1:1:${s}`, end: `1:1:${e}` } }] });
+        const show = (puncts: ReturnType<typeof P>[], f: ReturnType<typeof frame>) => {
+            const out = applyFrameBrackets(puncts, f, order);
+            return [...order.keys()].map((a) => {
+                const b = out.filter((p) => p.anchor === a && p.pos === 'before').map((p) => p.mark).join('');
+                const c = out.filter((p) => p.anchor === a && p.pos === 'after').map((p) => p.mark).join('');
+                return `${b}${a.slice(-1)}${c}`;
+            }).join(' ');
+        };
+        it('一框两书名（禮／禮運）：〔《1》《2》〕', () => {
+            const f = frame('1', '2');
+            expect(show([P('1:1:1', '《', 'before'), P('1:1:1', '》', 'after'), P('1:1:2', '《', 'before'), P('1:1:2', '》', 'after')], f))
+                .toBe('〔《1》 《2》〕 3 4 5 6');
+        });
+        it('框里带作者名（劉向《列女頌》）：保留书名号', () => {
+            const f = frame('1', '3');
+            expect(show([P('1:1:2', '《', 'before'), P('1:1:3', '》', 'after')], f)).toBe('〔1 《2 3》〕 4 5 6');
+        });
+        it('整对对齐：仍去书名号；起点处上一书名的》、终点处下一书名的《不算', () => {
+            const f = frame('2', '3');
+            expect(show([P('1:1:1', '》', 'after'), P('1:1:2', '《', 'before'), P('1:1:3', '》', 'after'), P('1:1:4', '《', 'before')], f))
+                .toBe('1》 〔2 3〕 《4 5 6');
+        });
+        it('只有一端对上：保留', () => {
+            const f = frame('2', '3');
+            expect(show([P('1:1:2', '《', 'before'), P('1:1:5', '》', 'after')], f)).toBe('1 〔《2 3〕 4 5》 6');
+        });
+    });
 });

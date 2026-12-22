@@ -168,11 +168,20 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   // 点字／划词之后一小段时间内，滚动不改书影页：以读者点的字所在页为准，免得点在页首时被上一页抢回去
   const pageLockUntil = useRef(0);
 
+  // 读序：格 id -> 序号（按页、列、列内顺序）；标注框要据此判断框里有几对书名号
+  const readOrder = useMemo(() => {
+    const m = new Map<string, number>();
+    const list = pages && pages.length > 0 ? pages : [{ columns: pageData.columns }];
+    let n = 0;
+    for (const pg of list) for (const col of [...pg.columns].sort((a, b) => a.col - b.col)) for (const ch of col.chars) m.set(ch.id, n++);
+    return m;
+  }, [pages, pageData]);
+
   // 标点索引表: anchor -> PunctEntry[]
   const punctMap = useMemo(() => {
     const map = new Map<string, PunctEntry[]>();
     if (!showPunctuation) return map;
-    applyFrameBrackets(punctuations, annotations).forEach((raw, i) => {
+    applyFrameBrackets(punctuations, annotations, readOrder).forEach((raw, i) => {
       // entity／标点 json 里的标点常常没有 id；React key 与 data-punct-id 都要唯一，缺了就按锚点＋序号补
       const p = raw.id ? raw : { ...raw, id: `${raw.anchor}#${i}` };
       const list = map.get(p.anchor) || [];
@@ -180,7 +189,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
       map.set(p.anchor, list);
     });
     return map;
-  }, [punctuations, showPunctuation, annotations]);
+  }, [punctuations, showPunctuation, annotations, readOrder]);
   const framedStarts = useMemo(() => framedBookStarts(annotations), [annotations]);
 
   // 标点显示：三个显示偏好都没传＝原样（旧行为）；传了任意一个就按 transformMark 改显示
