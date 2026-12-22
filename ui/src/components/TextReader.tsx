@@ -769,9 +769,8 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
         navLockUntil.current = Date.now() + 1000;
         activePageRef.current = next;
         setActivePage(next);
-        if (pageInfos.get(next)?.columns.some(c => c.chars.length > 0)) {
-            setScrollTarget(t => ({ page: next, nonce: (t?.nonce ?? 0) + 1 }));
-        }
+        // 无字页在正文里也有占位条（「暫無錄文」），翻到它时正文跟着滚过去
+        setScrollTarget(t => ({ page: next, nonce: (t?.nonce ?? 0) + 1 }));
     }, [pageInfos]);
     // 缺页：缺在第 afterPage 张图之后的占位卡，书影翻页时算「多一步」，不占页号。挂在「页号 ≤ afterPage 的最后一页」之后；
     // afterPage 在第一页之前（0）的挂在第一页之前。viewGap 记着正在看哪张占位卡，换页（含滚动联动）即作废
