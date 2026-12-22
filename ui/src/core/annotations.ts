@@ -10,6 +10,10 @@ export interface AnnotationSpan {
     role?: string;
     text?: string;
     anchor: { start: string; end: string };
+    /** 跨行／跨列断开的框：第一片是 `anchor`，其余片按读序依次列在这里（框是同一个，只是被版面隔成几段） */
+    parts?: { start: string; end: string }[];
+    /** 页内框号（cv frame_detect 的 fid）：同页同 fid 的各条是同一个框的几片，适配时并成一条（首片为 anchor，其余进 parts） */
+    fid?: number;
 }
 
 const s = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
@@ -31,6 +35,15 @@ export function adaptAnnotationJson(raw: unknown): AnnotationSpan[] {
         const type = s(e.type);
         const kind = s(e.kind);
         if (!start || !end || !type || !kind) return;
+        const parts: { start: string; end: string }[] = [];
+        if (Array.isArray(e.parts)) {
+            for (const p of e.parts) {
+                const pa = (((p ?? {}) as Record<string, unknown>).anchor ?? p ?? {}) as Record<string, unknown>;
+                const ps = s(pa.start);
+                const pe = s(pa.end);
+                if (ps && pe) parts.push({ start: ps, end: pe });
+            }
+        }
         out.push({
             key: s(e.id) ?? `n${i}`,
             type,
@@ -38,8 +51,25 @@ export function adaptAnnotationJson(raw: unknown): AnnotationSpan[] {
             ...(s(e.role) ? { role: s(e.role) } : {}),
             ...(s(e.text) ? { text: s(e.text) } : {}),
             anchor: { start, end },
+            ...(parts.length ? { parts } : {}),
+            ...(typeof e.fid === 'number' ? { fid: e.fid } : {}),
         });
     });
+    return mergeByFid(out);
+}
+
+/** 同页同 fid（且同 type／kind）的各条并成一条：按文件里的顺序，第一条当首片，其余片进 parts */
+function mergeByFid(list: AnnotationSpan[]): AnnotationSpan[] {
+    const heads = new Map<string, AnnotationSpan>();
+    const out: AnnotationSpan[] = [];
+    for (const a of list) {
+        if (a.fid == null) { out.push(a); continue; }
+        const k = `${a.type}|${a.kind}|${a.anchor.start.split(':')[0]}|${a.fid}`;
+        const head = heads.get(k);
+        if (!head) { heads.set(k, a); out.push(a); continue; }
+        head.parts = [...(head.parts ?? []), a.anchor, ...(a.parts ?? [])];
+        if (a.text) head.text = (head.text ?? '') + a.text;
+    }
     return out;
 }
 
@@ -68,9 +98,13 @@ export function applyFrameBrackets<T extends PunctLike>(puncts: readonly T[], an
     const addAfter = new Map<string, string[]>();
     for (const f of frames) {
         const [open, close] = FRAME_BRACKETS[f.kind];
-        if (f.kind === 'shuming') { dropBefore.add(f.anchor.start); dropAfter.add(f.anchor.end); }
-        (addBefore.get(f.anchor.start) ?? addBefore.set(f.anchor.start, []).get(f.anchor.start)!).push(open);
-        (addAfter.get(f.anchor.end) ?? addAfter.set(f.anchor.end, []).get(f.anchor.end)!).push(close);
+        // 多片的框：每片的起止字都去书名号，但开括号只在第一片之前、闭括号只在最后一片之后
+        const pieces = [f.anchor, ...(f.parts ?? [])];
+        const first = pieces[0].start;
+        const last = pieces[pieces.length - 1].end;
+        if (f.kind === 'shuming') for (const pc of pieces) { dropBefore.add(pc.start); dropAfter.add(pc.end); }
+        (addBefore.get(first) ?? addBefore.set(first, []).get(first)!).push(open);
+        (addAfter.get(last) ?? addAfter.set(last, []).get(last)!).push(close);
     }
     const kept = puncts.filter((p) => {
         if (p.kind != null && p.kind !== 'point') return true;
@@ -104,6 +138,6 @@ export function applyFrameBrackets<T extends PunctLike>(puncts: readonly T[], an
 /** 书名框起点字的集合：这些位置上的书名实体不再画波浪线（框已标出书名） */
 export function framedBookStarts(annotations: readonly AnnotationSpan[] | undefined): ReadonlySet<string> {
     const set = new Set<string>();
-    for (const a of annotations ?? []) if (a.type === 'frame' && a.kind === 'shuming') set.add(a.anchor.start);
+    for (const a of annotations ?? []) if (a.type === 'frame' && a.kind === 'shuming') for (const pc of [a.anchor, ...(a.parts ?? [])]) set.add(pc.start);
     return set;
 }

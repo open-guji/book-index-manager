@@ -38,4 +38,27 @@ describe('标注层：框的括号', () => {
         const src = [P('a', '《', 'before')];
         expect(applyFrameBrackets(src, [])).toBe(src);
     });
+    it('跨行断开的框（parts）：括号只在首片之前、末片之后，每片两端的书名号都去掉', () => {
+        const split = adaptAnnotationJson({
+            annotations: [{ id: 'n9', type: 'frame', kind: 'shuming', anchor: { start: '21:3:5a', end: '21:3:6a' }, parts: [{ anchor: { start: '21:3:1b', end: '21:3:2b' } }], text: '左傳成十年' }],
+        });
+        expect(split[0].parts).toEqual([{ start: '21:3:1b', end: '21:3:2b' }]);
+        const out = applyFrameBrackets(
+            [P('21:3:5a', '《', 'before'), P('21:3:6a', '》', 'after'), P('21:3:1b', '《', 'before'), P('21:3:2b', '》', 'after')],
+            split,
+        ).map((p) => `${p.anchor}|${p.pos}|${p.mark}`);
+        expect(out.sort()).toEqual(['21:3:2b|after|〕', '21:3:5a|before|〔'].sort());
+    });
+    it('同页同 fid 的几条并成一个框（cv 的 fid）', () => {
+        const m = adaptAnnotationJson({
+            annotations: [
+                { id: 'a', type: 'frame', kind: 'shuming', fid: 3, anchor: { start: '21:3:5a', end: '21:3:6a' }, text: '左傳成' },
+                { id: 'b', type: 'frame', kind: 'shuming', fid: 3, anchor: { start: '21:3:1b', end: '21:3:2b' }, text: '十年' },
+                { id: 'c', type: 'frame', kind: 'shuming', fid: 3, anchor: { start: '22:1:1a', end: '22:1:2a' } },
+            ],
+        });
+        expect(m.map((x) => x.key)).toEqual(['a', 'c']);
+        expect(m[0].parts).toEqual([{ start: '21:3:1b', end: '21:3:2b' }]);
+        expect(m[0].text).toBe('左傳成十年');
+    });
 });
