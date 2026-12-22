@@ -210,9 +210,13 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     for (const [v, n] of leadCount) if (n > bestCount || (n === bestCount && v < baseLead)) { baseLead = v; bestCount = n; }
     const elevated = (col: { raised?: number; lead_blank?: number }) => !!col.raised || (col.lead_blank || 0) < baseLead;
 
-    // 无字页（只有书影的书脊签、封面签条等）不进正文
-    // 只有图列的页（整页插图）也进正文
-    const built: ReflowPage[] = allPagesData.filter((pData) => pData.columns.some((c) => c.chars.length > 0 || c.kind === 'figure')).map((pData) => {
+    // 无字页（年表等表格页、封面、空白页：char 里 columns 为空或只有空列）不排文字，但留一个占位条
+    // （「第 N 頁　暫無錄文」），读者看得出这一页没有录文、该对照书影；也让书影翻页、页追踪能落到这一页。章首的无字页（封面等）除外，见下。
+    // 只有图列的页（整页插图）进正文
+    const builtAll: ReflowPage[] = allPagesData.map((pData): ReflowPage => {
+      if (!pData.columns.some((c) => c.chars.length > 0 || c.kind === 'figure')) {
+        return { page: pData.page, paragraphs: [], empty: true, ...(pData.label ? { label: pData.label } : {}) };
+      }
       const sortedCols = [...pData.columns].sort((a, b) => a.col - b.col);
       const paragraphs: ReflowParagraph[] = [];
       let currentChars: ReflowChar[] = [];
@@ -295,6 +299,9 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
         ...(blocks.length > 0 ? { blocks } : {}),
       };
     });
+    // 开头的无字页（封面、书脊签）不出占位条：章从第一个有字的页起，起始页与以前一致；整章都无字则全留
+    const firstText = builtAll.findIndex((pg) => !pg.empty);
+    const built = firstText > 0 ? builtAll.slice(firstText) : builtAll;
     // 分叶分割线关＝连续阅读：页尾无 break 收尾的末段与下一页首段并成一段，句子跨页不断（overview#527）。
     // 字 id 不变；并入上一页 <section> 渲染的字记在 mergedOwner（选中集合要按渲染位置分桶），
     // 下一页的页锚点改指它的首字（leadFirstId）。下一页首字带抬头／行首空格／前置空列时是原件的另起一段，不并。
@@ -304,6 +311,8 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
       // 抬头／平抬是敬称提行，句子照常接着写，不算另起一段；缩进与上一页相同（总叙整段低一格）也照并。
       let open = null as { para: ReflowParagraph; owner: number; tailLead: number } | null;
       for (const pg of built) {
+        // 无字页夹在中间：前后不是同一句，不并
+        if (pg.empty) { open = null; continue; }
         const lead = pg.paragraphs[0];
         const s0 = lead?.chars[0]?.start;
         const s0Lead = s0?.leadBlank || 0;
@@ -1028,6 +1037,8 @@ type ReflowPage = {
   paragraphs: ReflowParagraph[];
   /** 本页的插图块，按读序 */
   blocks?: ReflowFigBlock[];
+  /** 无字页（表格页、封面、空白页等）：只渲染占位条 */
+  empty?: true;
   /** 页尾的空列数 */
   trailingBlank?: number;
   /** 页尾剩下的字没有 break 收尾（句子可能跨页） */
@@ -1133,6 +1144,27 @@ const PageSection = React.memo(function PageSection({
     <FigBlock key={`fig-${b.fig}-${bi}`} fig={b.fig} info={figures?.get(b.fig)} figUrl={figUrl}
       onClick={() => handlers.figBlock({ page: pGroup.page, fig: b.fig, ...(b.box ? { box: b.box } : {}) })} />
   ));
+  if (pGroup.empty) {
+    const no = pGroup.label ?? pGroup.page;
+    const text = t('reader.emptyPage', { label: no });
+    return (
+      <section
+        data-page-section={pGroup.page}
+        data-empty-page=""
+        className="guji-page-section guji-empty-page"
+        style={{ position: 'relative', scrollMarginTop: 96, margin: first ? '0 0 1.2rem' : '2rem 0 1.2rem' }}
+      >
+        <div
+          title={t('reader.emptyPageHint')}
+          style={{ display: 'flex', alignItems: 'center', color: bim('meta-fg'), fontSize: '0.82rem', letterSpacing: '0.08em', userSelect: 'none' }}
+        >
+          <div style={{ flex: 1, height: '1px', background: bim('rule') }} />
+          <span style={{ padding: '0 12px' }} data-page-label={pGroup.label}>{text}</span>
+          <div style={{ flex: 1, height: '1px', background: bim('rule') }} />
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       data-page-section={pGroup.page}
