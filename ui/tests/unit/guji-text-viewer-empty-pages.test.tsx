@@ -30,7 +30,7 @@ describe('无字页占位', () => {
         const empties = [...container.querySelectorAll('[data-empty-page]')].map(e => e.getAttribute('data-page-section'));
         // 章首的第 1 页（封面等）不出占位条
         expect(empties).toEqual(['3', '4']);
-        expect(container.querySelector('[data-page-section="3"]')?.textContent).toContain('第 3 葉');
+        expect(container.querySelector('[data-page-section="3"]')?.textContent).toContain('第 3 頁');
         expect(container.querySelector('[data-page-section="3"]')?.textContent).toContain('暫無錄文');
         expect(container.querySelectorAll('[data-char-id]').length).toBe(4);
         // 占位条里没有字格，不会被选中、复制

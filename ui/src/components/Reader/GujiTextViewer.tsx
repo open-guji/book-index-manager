@@ -211,7 +211,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     const elevated = (col: { raised?: number; lead_blank?: number }) => !!col.raised || (col.lead_blank || 0) < baseLead;
 
     // 无字页（年表等表格页、封面、空白页：char 里 columns 为空或只有空列）不排文字，但留一个占位条
-    // （「第 N 葉　暫無錄文」），读者看得出这一页没有录文、该对照书影；也让书影翻页、页追踪能落到这一页。章首的无字页（封面等）除外，见下。
+    // （「第 N 頁　暫無錄文」），读者看得出这一页没有录文、该对照书影；也让书影翻页、页追踪能落到这一页。章首的无字页（封面等）除外，见下。
     // 只有图列的页（整页插图）进正文
     const builtAll: ReflowPage[] = allPagesData.map((pData): ReflowPage => {
       if (!pData.columns.some((c) => c.chars.length > 0 || c.kind === 'figure')) {
