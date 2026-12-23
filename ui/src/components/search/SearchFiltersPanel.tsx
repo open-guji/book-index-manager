@@ -77,12 +77,12 @@ export const SearchFiltersPanel: React.FC<SearchFiltersPanelProps> = ({ filters,
                         {convert(t.hasImage)}
                     </label>
                     <label className="bim-sr-opt">
-                        <input type="checkbox" checked={filters.hasText} onChange={e => set({ hasText: e.target.checked })} />
-                        {convert(t.hasText)}
-                    </label>
-                    <label className="bim-sr-opt">
                         <input type="checkbox" checked={filters.hasSiteText} onChange={e => set({ hasSiteText: e.target.checked })} />
                         {convert(t.hasSiteText)}
+                    </label>
+                    <label className="bim-sr-opt">
+                        <input type="checkbox" checked={filters.hasExtText} onChange={e => set({ hasExtText: e.target.checked })} />
+                        {convert(t.hasExtText)}
                     </label>
                 </section>
                 <section className="bim-sr-fg">

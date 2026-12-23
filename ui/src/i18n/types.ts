@@ -169,6 +169,8 @@ export interface CoreMessages {
         hasText: string;
         /** 筛选「站内可阅读」（GUJI-359） */
         hasSiteText: string;
+        /** 筛选「站外文本」（has_ext_text） */
+        hasExtText: string;
         hasCollated: string;
         /** 「筛选」按钮（手机）与已选个数 */
         filterButton: string;
