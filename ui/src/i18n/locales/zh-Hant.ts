@@ -158,6 +158,7 @@ export const zhHant: CoreMessages = {
         hasImage: '有影印',
         hasText: '有文本',
         hasSiteText: '站內可閱讀',
+        hasExtText: '站外文本',
         hasCollated: '有文本',
         filterButton: '篩選',
         filterSelected: '{n} 項已選',

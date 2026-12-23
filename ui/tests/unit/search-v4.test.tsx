@@ -75,6 +75,30 @@ describe('站内可阅读口径（GUJI-359）', () => {
         expect(filtersFromParams(new URLSearchParams('txt=1')).hasSiteText).toBe(false);
     });
 
+    it('hasExtText（站外文本）：work／book 支持，写成 has_ext_text = true，URL 键 ext，往返不丢，与站内可阅读互不影响', () => {
+        expect(buildMeiliFilter(F({ hasExtText: true }), 'work')).toBe('has_ext_text = true');
+        expect(buildMeiliFilter(F({ hasExtText: true }), 'book')).toBe('has_ext_text = true');
+        expect(buildMeiliFilter(F({ hasExtText: true }), 'entity')).toBeNull();
+        expect(buildMeiliFilter(F({ hasSiteText: true, hasExtText: true }), 'work')).toBe('has_site_text = true AND has_ext_text = true');
+        expect(countActiveFilters(F({ hasExtText: true, hasSiteText: true }))).toBe(2);
+        const p = filtersToParams(F({ hasExtText: true }));
+        expect(p.get('ext')).toBe('1');
+        expect(filtersFromParams(p).hasExtText).toBe(true);
+        expect(filtersFromParams(new URLSearchParams('rd=1')).hasExtText).toBe(false);
+    });
+
+    it('旧链接 txt=1／col=1 仍能打开：读成 hasText，照旧发 has_text 筛选；面板里不再有「有文本」勾选，换成「站外文本」', () => {
+        const f = filtersFromParams(new URLSearchParams('txt=1'));
+        expect(f.hasText).toBe(true);
+        expect(f.hasExtText).toBe(false);
+        expect(buildMeiliFilter(f, 'work')).toBe('has_text = true');
+        expect(filtersToParams(f).get('txt')).toBe('1');
+        render(<SearchFiltersPanel filters={f} onChange={() => {}} />);
+        expect(screen.queryByLabelText('有文本')).toBeNull();
+        expect(screen.getByLabelText('站內可閱讀')).toBeTruthy();
+        expect(screen.getByLabelText('站外文本')).toBeTruthy();
+    });
+
     it('卡片标签：站内有收＝可阅读；仅外链＝文本在外站；老索引（无新字段）仍是「文本」', async () => {
         const mk = (id: string, extra: Partial<IndexEntry>) => ({ id, title: id, type: 'work', path: id, ...extra }) as IndexEntry;
         const { SearchCardGrid } = await import('../../src/components/search/SearchCardGrid');
@@ -392,8 +416,8 @@ describe('筛选的本地镜像', () => {
         expect((screen.getByRole('checkbox', { name: '史部' }) as HTMLInputElement).checked).toBe(true);
         expect(onFiltersChange).toHaveBeenCalledWith(F({ classification: ['史部'] }));
         // 后退：宿主传回无筛选 → 界面跟着还原
-        rerender(<IndexBrowser transport={transportWith()} hideModeIndicator initialQuery="史記" filtersEnabled filters={F({ hasText: true })} onFiltersChange={onFiltersChange} />);
-        await waitFor(() => expect((screen.getByRole('checkbox', { name: '有文本' }) as HTMLInputElement).checked).toBe(true));
+        rerender(<IndexBrowser transport={transportWith()} hideModeIndicator initialQuery="史記" filtersEnabled filters={F({ hasExtText: true })} onFiltersChange={onFiltersChange} />);
+        await waitFor(() => expect((screen.getByRole('checkbox', { name: '站外文本' }) as HTMLInputElement).checked).toBe(true));
         expect((screen.getByRole('checkbox', { name: '史部' }) as HTMLInputElement).checked).toBe(false);
     });
 });
