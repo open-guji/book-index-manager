@@ -13,7 +13,7 @@ import type { EntitySummaryLoader, EntitySummaryTransport } from '../EntityText/
 import type { GujiFigure } from '../../core/guji-pages';
 import type { ReaderGap } from '../../core/gaps';
 import { FigBlock, FigCell, copyTextWithFigures } from './GujiFigureParts';
-import { sameDecoration, type CellDecoration } from './plugins';
+import { sameDecoration, type CellDecoration, type EmptyPageKind } from './plugins';
 
 /** 无法识别字在阅读页的暂用显示（Sheldon 2026-11-13 定；将来换私用区字符或别的方案） */
 const UNK_SHOWN = '？';
@@ -99,6 +99,8 @@ export interface GujiTextViewerProps {
   onFigureBlockClick?: (info: { page: number; fig: string; box?: [number, number, number, number] }) => void;
   /** 插件给字的修饰（格位 key → 修饰）。按页分桶，没变的页不重渲染；图片格不画。不传＝无修饰 */
   decorations?: ReadonlyMap<string, CellDecoration>;
+  /** 无字页的种类（页号 → 种类；阅读器插件 `emptyPages`）：`todo`＝待录，占位条写「待錄」，章首也留占位条。不传＝都是普通无字页 */
+  emptyPages?: ReadonlyMap<number, EmptyPageKind>;
   /** 缺页（`adaptGaps` 的结果）：在 `afterPage` 那页正文之后单起一行 `note`（样式与正文区分，可选可复制）；afterPage 为 0 的排在第一页之前。不传＝没有 */
   gaps?: readonly ReaderGap[];
 }
@@ -161,6 +163,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   figUrl,
   onFigureBlockClick,
   decorations,
+  emptyPages,
   gaps,
 }) => {
   const { t } = useI18n();
@@ -308,8 +311,9 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
         ...(blocks.length > 0 ? { blocks } : {}),
       };
     });
-    // 开头的无字页（封面、书脊签）不出占位条：章从第一个有字的页起，起始页与以前一致；整章都无字则全留
-    const firstText = builtAll.findIndex((pg) => !pg.empty);
+    // 开头的无字页（封面、书脊签）不出占位条：章从第一个有字的页起，起始页与以前一致；整章都无字则全留。
+    // 例外：被标成「待录」的无字页（emptyPages）是有意要显示的，从它起留
+    const firstText = builtAll.findIndex((pg) => !pg.empty || emptyPages?.has(pg.page));
     const built = firstText > 0 ? builtAll.slice(firstText) : builtAll;
     // 分叶分割线关＝连续阅读：页尾无 break 收尾的末段与下一页首段并成一段，句子跨页不断（overview#527）。
     // 字 id 不变；并入上一页 <section> 渲染的字记在 mergedOwner（选中集合要按渲染位置分桶），
@@ -349,7 +353,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     const pageStarts = new Map<string, number>();
     for (const pg of built) if (pg.leadFirstId) pageStarts.set(pg.leadFirstId, pg.page);
     return { pages: built, mergedOwner, pageStarts };
-  }, [pages, pageData, punctMap, pageBreaks]);
+  }, [pages, pageData, punctMap, pageBreaks, emptyPages]);
   const reflowPages = reflow.pages;
   const reflowRef = useRef(reflowPages);
   reflowRef.current = reflowPages;
@@ -878,6 +882,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
             ringOfChar={ringOfChar}
             selected={selectedByPage.get(pGroup.page) ?? NO_SELECTION}
             decorations={decoByPage.get(pGroup.page)}
+            emptyKind={emptyPages?.get(pGroup.page)}
             entityOfChar={entityOfChar}
             entityLoader={entityLoader}
             convert={convert}
@@ -1123,7 +1128,7 @@ type RingPos = 'o' | 'f' | 'm' | 'l';
 
 /** 一页正文。memo：翻页、悬停、选中别页的字都不会让它重渲染 */
 const PageSection = React.memo(function PageSection({
-  pGroup, first, pageBreaks, markOpts, plainBooks, framedStarts, ringOfChar, selected, decorations, entityOfChar, entityLoader, convert, buildHref, handlers, charCount, pageStarts, figures, figUrl,
+  pGroup, first, pageBreaks, markOpts, plainBooks, framedStarts, ringOfChar, selected, decorations, emptyKind, entityOfChar, entityLoader, convert, buildHref, handlers, charCount, pageStarts, figures, figUrl,
 }: {
   pGroup: ReflowPage;
   first: boolean;
@@ -1136,6 +1141,8 @@ const PageSection = React.memo(function PageSection({
   ringOfChar: ReadonlyMap<string, RingPos>;
   selected: ReadonlySet<string>;
   decorations?: ReadonlyMap<string, CellDecoration>;
+  /** 本页若是无字页，它的种类（待录等）；有字页忽略 */
+  emptyKind?: EmptyPageKind;
   entityOfChar: Map<string, EntitySpan>;
   entityLoader: ReturnType<typeof useEntitySummaryLoader>;
   convert?: (s: string) => string;
@@ -1175,16 +1182,18 @@ const PageSection = React.memo(function PageSection({
   ));
   if (pGroup.empty) {
     const no = pGroup.label ?? pGroup.page;
-    const text = t('reader.emptyPage', { label: no });
+    const todo = emptyKind === 'todo';
+    const text = t(todo ? 'reader.emptyPageTodo' : 'reader.emptyPage', { label: no });
     return (
       <section
         data-page-section={pGroup.page}
         data-empty-page=""
+        {...(todo ? { 'data-empty-kind': 'todo' } : {})}
         className="guji-page-section guji-empty-page"
         style={{ position: 'relative', scrollMarginTop: 96, margin: first ? '0 0 1.2rem' : '2rem 0 1.2rem' }}
       >
         <div
-          title={t('reader.emptyPageHint')}
+          title={t(todo ? 'reader.emptyPageTodoHint' : 'reader.emptyPageHint')}
           style={{ display: 'flex', alignItems: 'center', color: bim('meta-fg'), fontSize: '0.82rem', letterSpacing: '0.08em', userSelect: 'none' }}
         >
           <div style={{ flex: 1, height: '1px', background: bim('rule') }} />

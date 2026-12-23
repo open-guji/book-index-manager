@@ -372,3 +372,30 @@ describe('无格位的文本章：选中文字也出选字浮条', () => {
         expect(screen.queryByRole('toolbar', { name: '选中文字' })).toBeNull();
     });
 });
+
+describe('emptyPages：插件标无字页（待录）', () => {
+    const char2 = { pages: [char.pages[0], { page: 4, columns: [] }, { page: 5, columns: [] }] };
+    const cord2 = { pages: [...cord.pages, { page: 4, canvas: canvas('0004') }, { page: 5, canvas: canvas('0005') }] };
+    const warp2 = async () => ({ page_id: '', title: '', image_size: [0, 0], total_warped_w: 0, columns: [], pages: adaptCharCord(char2, cord2), punctuations: [] }) as never;
+    const mountWith = async (plugins: ReaderPlugin[]) => {
+        const view = render(
+            <LocaleProvider>
+                <TextReader id={WORK} transport={transport} versionKey="original" chapter="003" resolveWarpData={warp2} plugins={plugins} />
+            </LocaleProvider>,
+        );
+        await waitFor(() => expect(view.container.querySelector('[data-char-id="3:1:1"]')).not.toBeNull(), { timeout: 5000 });
+        return view;
+    };
+    it('插件给 todo 的页占位写「待录」；多个插件后者盖前者', async () => {
+        const { container } = await mountWith([
+            { id: 'a', emptyPages: () => new Map([[4, 'todo'], [5, 'todo']]) },
+            { id: 'b', emptyPages: () => new Map([[5, 'todo']]) },
+        ]);
+        expect(container.querySelector('[data-empty-page][data-page-section="4"]')?.textContent).toContain('待录');
+        expect(container.querySelector('[data-empty-page][data-page-section="5"]')?.textContent).toContain('待录');
+    });
+    it('没有插件标：都是「暂无录文」；插件抛错不拖垮阅读器', async () => {
+        const { container } = await mountWith([{ id: 'bad', emptyPages: () => { throw new Error('x'); } }]);
+        expect(container.querySelector('[data-empty-page][data-page-section="4"]')?.textContent).toContain('暂无录文');
+    });
+});

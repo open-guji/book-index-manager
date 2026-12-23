@@ -14,12 +14,12 @@ const text = (n: number) => ({ page: n, columns: [{ col: 1, cells: [{ a: `${n}:1
 /** 每页都带 cord canvas（线上数据都有），无字页才会进 adaptCharCord 的结果 */
 const cordOf = (n: number) => ({ pages: Array.from({ length: n }, (_, i) => ({ page: i + 1, canvas: { seq: String(i + 1).padStart(4, '0'), width: 10, height: 10 } })) });
 
-function mount(chars: unknown, cord?: unknown, locale: 'zh-Hant' | 'zh-Hans' = 'zh-Hant', pageBreaks = true) {
+function mount(chars: unknown, cord?: unknown, locale: 'zh-Hant' | 'zh-Hans' = 'zh-Hant', pageBreaks = true, emptyPages?: ReadonlyMap<number, 'todo'>) {
     const pages = adaptCharCord(chars, cord ?? cordOf(((chars as any).pages as any[]).reduce((m, p) => Math.max(m, p.page), 0)));
     const pageData: any = { page_id: 'vol:1', columns: [], pages };
     return render(
         <LocaleProvider locale={locale}>
-            <GujiTextViewer pageData={pageData} pages={pages as any} selectedCharIds={new Set()} pageBreaks={pageBreaks} />
+            <GujiTextViewer pageData={pageData} pages={pages as any} selectedCharIds={new Set()} pageBreaks={pageBreaks} emptyPages={emptyPages} />
         </LocaleProvider>,
     );
 }
@@ -68,4 +68,32 @@ describe('无字页占位', () => {
         const b = mount({ pages: [{ page: 1, columns: [] }, { page: 2, columns: [] }] });
         expect(b.container.querySelectorAll('[data-empty-page]').length).toBe(2);
     });
+});
+
+describe('待录页（插件 emptyPages 标 todo）', () => {
+  const chars = { pages: [{ page: 1, columns: [] }, { page: 2, columns: [] }, text(3), { page: 4, columns: [] }, { page: 5, columns: [] }] };
+  it('标了 todo 的无字页占位写「待錄」、带 data-empty-kind；没标的仍是「暫無錄文」', () => {
+    const { container } = mount(chars, undefined, 'zh-Hant', true, new Map([[4, 'todo']]));
+    const p4 = container.querySelector('[data-empty-page][data-page-section="4"]')!;
+    expect(p4.textContent).toContain('第 4 頁');
+    expect(p4.textContent).toContain('待錄');
+    expect(p4.textContent).not.toContain('暫無錄文');
+    expect(p4.getAttribute('data-empty-kind')).toBe('todo');
+    expect(p4.querySelector('div')!.getAttribute('title')).toContain('表格頁');
+    const p5 = container.querySelector('[data-empty-page][data-page-section="5"]')!;
+    expect(p5.textContent).toContain('暫無錄文');
+    expect(p5.hasAttribute('data-empty-kind')).toBe(false);
+  });
+  it('章首的无字页平常不出占位；标了 todo 的从它起留（其前的封面仍不出）', () => {
+    const { container } = mount(chars, undefined, 'zh-Hant', true, new Map([[2, 'todo']]));
+    expect(container.querySelector('[data-page-section="1"]')).toBeNull();
+    expect(container.querySelector('[data-empty-page][data-page-section="2"]')?.textContent).toContain('待錄');
+    expect(container.querySelector('[data-page-section="3"] [data-char-id="3:1:1"]')).not.toBeNull();
+  });
+  it('简体界面：待录；有字页被标了也不受影响', () => {
+    const { container } = mount(chars, undefined, 'zh-Hans', true, new Map([[4, 'todo'], [3, 'todo']]));
+    expect(container.querySelector('[data-page-section="4"]')?.textContent).toContain('待录');
+    expect(container.querySelector('[data-page-section="3"]')!.hasAttribute('data-empty-page')).toBe(false);
+    expect(container.querySelector('[data-page-section="3"] [data-char-id="3:1:1"]')).not.toBeNull();
+  });
 });

@@ -1267,6 +1267,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
                         }}
                         onCharHover={(id) => { hover.set(id); pluginRt.onCellHover(id); }}
                         decorations={pluginRt.decorations}
+                        emptyPages={pluginRt.emptyPages}
                         mode="horizontal"
                         showPunctuation={showPunctuation}
                         entities={drawnEntities}

@@ -40,6 +40,6 @@ export type { ReaderAnnotationResolver } from './useChapterAnnotations';
 // 阅读器插件接口（A41 迁移 P 线）
 export { mergeDecorations } from './plugins';
 export type {
-    ReaderPlugin, ReaderApi, ReaderChapterCtx, ReaderSettingsGroup, CellDecoration, ReaderCellInfo, CellHit, ReaderSelection, SelectionAction,
+    ReaderPlugin, ReaderApi, ReaderChapterCtx, ReaderSettingsGroup, CellDecoration, EmptyPageKind, ReaderCellInfo, CellHit, ReaderSelection, SelectionAction,
     ReaderEditApi, ReaderEditParagraph, ReaderEditSession,
 } from './plugins';
