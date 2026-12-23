@@ -10,7 +10,7 @@ import { READER_WIDE_QUERY } from './reader-css';
 import { applyTextHighlights, textCellsOf, textIndex, TEXT_TOKEN } from './textHighlights';
 import {
     mergeDecorations, safely,
-    type CellDecoration, type CellHit, type ReaderApi, type ReaderCellInfo, type ReaderChapterCtx, type ReaderEditApi, type ReaderPlugin, type ReaderSelection, type SelectionAction, type ReaderToolbarSlot,
+    type CellDecoration, type EmptyPageKind, type CellHit, type ReaderApi, type ReaderCellInfo, type ReaderChapterCtx, type ReaderEditApi, type ReaderPlugin, type ReaderSelection, type SelectionAction, type ReaderToolbarSlot,
 } from './plugins';
 
 const NO_CELLS: ReadonlyArray<ReaderCellInfo> = [];
@@ -98,12 +98,14 @@ export interface ReaderPluginRuntime {
     toolbar: Partial<Record<ReaderToolbarSlot, React.ReactNode>>;
     overlay: React.ReactNode;
     decorations: ReadonlyMap<string, CellDecoration> | undefined;
+    /** 插件标的无字页种类（页号 → 种类）；没有就是 undefined */
+    emptyPages: ReadonlyMap<number, EmptyPageKind> | undefined;
     onCellClick: (anchor: string) => void;
     onCellHover: (anchor: string | null) => void;
 }
 
 const EMPTY: ReaderPluginRuntime = {
-    settings: [], toolbar: {}, overlay: null, decorations: undefined, onCellClick: () => {}, onCellHover: () => {},
+    settings: [], toolbar: {}, overlay: null, decorations: undefined, emptyPages: undefined, onCellClick: () => {}, onCellHover: () => {},
 };
 
 export function useReaderPlugins(inp: ReaderPluginRuntimeIn): ReaderPluginRuntime {
@@ -242,6 +244,20 @@ export function useReaderPlugins(inp: ReaderPluginRuntimeIn): ReaderPluginRuntim
         return lists.length === 0 ? undefined : lists.length === 1 ? lists[0] : mergeDecorations(lists);
     }, [plugins, api]);
 
+    // ── 无字页种类 ──
+    const emptyPages = useMemo(() => {
+        if (!api) return undefined;
+        let out: Map<number, EmptyPageKind> | undefined;
+        for (const p of plugins) {
+            if (!p.emptyPages) continue;
+            const m = safely(p, 'emptyPages', () => p.emptyPages!(api), undefined);
+            if (!m || m.size === 0) continue;
+            out ??= new Map();
+            m.forEach((k, page) => out!.set(page, k));
+        }
+        return out;
+    }, [plugins, api]);
+
     // 无格位章：修饰经 CSS Custom Highlight API 画到文字上（key 是 textCells 的 anchor）
     useEffect(() => {
         const root = shellTextRef.current;
@@ -353,5 +369,5 @@ export function useReaderPlugins(inp: ReaderPluginRuntimeIn): ReaderPluginRuntim
     }, [plugins, api, selectionActions, t]);
 
     if (plugins.length === 0) return EMPTY;
-    return { settings, toolbar, overlay, decorations, onCellClick, onCellHover };
+    return { settings, toolbar, overlay, decorations, emptyPages, onCellClick, onCellHover };
 }

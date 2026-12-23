@@ -22,6 +22,13 @@ export type ReaderToolbarSlot = 'subtitle' | 'source' | 'actions' | 'primary';
 export type ReaderSettingsGroup = 'text' | 'annotate' | 'layout' | 'more' | (string & {});
 
 /** 一个字上的修饰。同一格有多个插件的修饰时，按 `plugins` 顺序逐字段叠加（后者覆盖前者；`focus` 取或；`title` 用「；」连接） */
+/**
+ * 无字页的种类（`ReaderPlugin.emptyPages` 给）：
+ * - `todo`＝待录：整理组标出的「这一页还没录入」（表格页等），占位条写「待錄」而不是「暫無錄文」，
+ *   且排在章首也留占位条（平常章首的无字页是封面、书脊签，不出）。
+ */
+export type EmptyPageKind = 'todo';
+
 export interface CellDecoration {
     /** 色调，映射到 token 色（底色＋字色）。 `add`＝对照本多出，`omit`＝对照本缺 */
     tone?: 'accent' | 'warn' | 'muted' | 'add' | 'omit' | (string & {});
@@ -190,6 +197,12 @@ export interface ReaderPlugin {
 
     /** 按格位修饰字。返回 key 为格位的 Map；包统一渲染 */
     decorate?(api: ReaderApi): ReadonlyMap<string, CellDecoration> | undefined;
+
+    /**
+     * 标无字页的种类：key 是页号（cord／char 的 page），value 是种类（目前只有 `todo`）。
+     * 只对「正文里没有字的页」生效——有字的页不动；多个插件给同一页，后面的盖前面的。
+     */
+    emptyPages?(api: ReaderApi): ReadonlyMap<number, EmptyPageKind> | undefined;
 
     /** 格子事件。`click` 是读者点字（桌面点击／手机轻点），`hover` 在鼠标移入、移出（null）时调用 */
     onCell?: {
