@@ -47,6 +47,8 @@ export interface BundleStorageConfig {
 }
 
 const DEFAULT_BASE_PATH = '/data';
+/** entry 单次请求等响应头的上限（毫秒）：超过即弃掉重发 */
+const ENTRY_HEADER_TIMEOUT_MS = 2500;
 const DEFAULT_TIMEOUT = 10000;
 
 /**
@@ -137,18 +139,26 @@ export class BundleStorage implements IndexStorage {
         return this.version;
     }
 
-    private async fetchJson<T>(url: string): Promise<T> {
+    /**
+     * headerTimeoutMs：只限「响应头（首包）」到达的时间，头到后清除计时，正文下载不受限
+     * （原先 AbortSignal.timeout 把正文下载也算进去，慢网大文件会被掐断）。默认 this.timeout。
+     */
+    private async fetchJson<T>(url: string, headerTimeoutMs: number = this.timeout): Promise<T> {
         const version = await this.ensureVersion();
         const fullUrl = version
             ? `${url}${url.includes('?') ? '&' : '?'}v=${version}`
             : url;
-        // EdgeOne 历史曾给 404 设过 max-age=31536000，浏览器会按一年缓存这条 404；
-        // 即便服务端事后被 purge 也不会主动 invalidate。用 'no-cache' 强制每次
-        // conditional revalidate（304 仍复用本地 body），让服务端状态变化立刻生效。
-        const response = await fetch(fullUrl, {
-            cache: 'no-cache',
-            signal: AbortSignal.timeout(this.timeout),
-        });
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), headerTimeoutMs);
+        let response: Response;
+        try {
+            // EdgeOne 历史曾给 404 设过 max-age=31536000，浏览器会按一年缓存这条 404；
+            // 即便服务端事后被 purge 也不会主动 invalidate。用 'no-cache' 强制每次
+            // conditional revalidate（304 仍复用本地 body），让服务端状态变化立刻生效。
+            response = await fetch(fullUrl, { cache: 'no-cache', signal: ctrl.signal });
+        } finally {
+            clearTimeout(timer);
+        }
         if (!response.ok) {
             throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         }
@@ -294,10 +304,32 @@ export class BundleStorage implements IndexStorage {
     private loadEntryFile(id: string): Promise<Record<string, unknown> | null> {
         let p = this.entryFileCache.get(id);
         if (!p) {
-            p = this.fetchJson<Record<string, unknown>>(`${this.basePath}/entry/${encodeURIComponent(id)}.json`).catch(() => null);
+            p = this.fetchEntryWithRetry(id);
             this.entryFileCache.set(id, p);
         }
         return p;
+    }
+
+    /**
+     * 取 entry/{id}.json。404 视为查无此条（缓存 null）；5xx／超时等瞬时错误重试最多 3 次，
+     * 仍失败则返回 null 但不缓存，下次再取会重新请求（CDN 回源偶发 522 曾让版本表若干行永久「未能载入」）。
+     */
+    private async fetchEntryWithRetry(id: string): Promise<Record<string, unknown> | null> {
+        const url = `${this.basePath}/entry/${encodeURIComponent(id)}.json`;
+        const attempts = 3; // 每次只等响应头 2.5 秒，慢回源（522 约 10 秒才返回）弃掉重发，最坏约 8 秒
+        for (let i = 0; i < attempts; i++) {
+            try {
+                return await this.fetchJson<Record<string, unknown>>(url, ENTRY_HEADER_TIMEOUT_MS);
+            } catch (e) {
+                const notFound = e instanceof Error && e.message.startsWith('HTTP 404');
+                if (notFound) return null;
+                if (i < attempts - 1) {
+                    await new Promise(r => setTimeout(r, 400 * (i + 1)));
+                }
+            }
+        }
+        this.entryFileCache.delete(id);
+        return null;
     }
 
     /** Load chunk for a specific ID using manifest-based prefix resolution */
