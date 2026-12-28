@@ -10,7 +10,9 @@ import { useI18n } from '../../i18n';
 import { PAGE_INDICATOR_Y_RANGE, type BookTitleStyle } from './prefs';
 import { transformMark, type MarkOpts, type QuoteStyle } from './marks';
 import type { EntitySummaryLoader, EntitySummaryTransport } from '../EntityText/summary';
-import type { GujiFigure } from '../../core/guji-pages';
+import type { GujiFigure, GujiPageChar, GujiPageTable, GujiTableDef } from '../../core/guji-pages';
+import { buildTables, columnsInOrder, type GujiTableView, type TablePage } from '../../core/guji-tables';
+import { TableBlock, BIG_TABLE_CHARS } from './GujiTableBlock';
 import type { ReaderGap } from '../../core/gaps';
 import { FigBlock, FigCell, copyTextWithFigures } from './GujiFigureParts';
 import { sameDecoration, type CellDecoration, type EmptyPageKind } from './plugins';
@@ -24,8 +26,8 @@ export interface PunctEntry {
   anchor: string;
   pre_char?: string;
   mark: string;
-  /** point 点号与成对标号／break 分段符／heading 标题符（spec/04 v0.2 §4.2） */
-  kind?: 'point' | 'break' | 'heading';
+  /** point 点号与成对标号／break 分段符／heading 标题符（spec/04 v0.2 §4.2）／tab 表格格内的制表符（spec/12 §五） */
+  kind?: 'point' | 'break' | 'heading' | 'tab';
   pos?: 'after' | 'before';
   /** 只用于标题符：目录名 */
   label?: string;
@@ -35,7 +37,7 @@ export interface PunctEntry {
 
 export interface GujiTextViewerProps {
   pageData: PageWarpData;
-  pages?: { page: number; label?: string; columns: PageWarpData['columns'] }[];
+  pages?: { page: number; label?: string; columns: TextPageColumn[]; tables?: GujiPageTable[]; tableDefs?: GujiTableDef[] }[];
   punctuations?: PunctEntry[];
   selectedCharIds: Set<string>;
   hoveredCharId?: string | null;
@@ -110,7 +112,7 @@ const defaultHref = (id: string) => `/item/${encodeURIComponent(id)}`;
 /** 一段里连续属于同一实体的字归成一组（实体跨段、跨页时按段切开，各段各画各的线） */
 /**
  * 挂在同一个字上的标点按 pos 分前后：pos=before 的在字之前（如《 挂在书名首字前），其余在字之后。
- * 分段符（kind=break）、标题符（kind=heading）不在此列，由调用方单独处理。
+ * 分段符（kind=break）、标题符（kind=heading）、制表符（kind=tab）不在此列，由调用方单独处理。
  */
 export function splitPuncts(list: PunctEntry[]): { before: PunctEntry[]; after: PunctEntry[] } {
   const marks = list.filter((p) => p.kind == null || p.kind === 'point');
@@ -176,7 +178,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     const m = new Map<string, number>();
     const list = pages && pages.length > 0 ? pages : [{ columns: pageData.columns }];
     let n = 0;
-    for (const pg of list) for (const col of [...pg.columns].sort((a, b) => a.col - b.col)) for (const ch of col.chars) m.set(ch.id, n++);
+    for (const pg of list) for (const col of columnsInOrder(pg.columns)) for (const ch of col.chars) m.set(ch.id, n++);
     return m;
   }, [pages, pageData]);
 
@@ -203,10 +205,13 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   // 书名号标法时书名实体不画波浪线（线与号二选一）
   const plainBooks = bookTitleStyle === 'bracket';
 
+  // 整张表：按表 id 一张，画在它第一块所在的页；没写整表关系的按页各一张。格内对齐不随标点显隐变
+  const tables = useMemo(() => buildTables((pages ?? []) as unknown as TablePage[], punctuations), [pages, punctuations]);
+
   // 1. 横排自然段构建 (支持多页流式段落，遵循 guji-markdown reflow 与 guji-punct break 规范)
   const reflow = useMemo(() => {
     // 若传入了全卷多页数据，则组织为多页流；否则使用单页数据
-    const allPagesData: { page: number; label?: string; columns: (typeof pageData.columns) }[] =
+    const allPagesData: { page: number; label?: string; columns: TextPageColumn[]; tables?: GujiPageTable[] }[] =
       pages && pages.length > 0
         ? pages
         : [{ page: parseInt(pageData.page_id.split(':')[1] || '1', 10), columns: pageData.columns }];
@@ -215,7 +220,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     // 全章有字列里出现最多的 lead_blank 是底线；比底线高（抬头、平抬）的列是敬称提行，不算段落版式（overview#527）。
     const leadCount = new Map<number, number>();
     for (const pData of allPagesData) for (const col of pData.columns) {
-      if (col.chars.length > 0 && !col.raised) leadCount.set(col.lead_blank || 0, (leadCount.get(col.lead_blank || 0) || 0) + 1);
+      if (col.chars.length > 0 && !col.raised && col.kind !== 'table') leadCount.set(col.lead_blank || 0, (leadCount.get(col.lead_blank || 0) || 0) + 1);
     }
     let baseLead = 0;
     let bestCount = -1;
@@ -225,11 +230,22 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     // 无字页（年表等表格页、封面、空白页：char 里 columns 为空或只有空列）不排文字，但留一个占位条
     // （「第 N 頁　暫無錄文」），读者看得出这一页没有录文、该对照书影；也让书影翻页、页追踪能落到这一页。章首的无字页（封面等）除外，见下。
     // 只有图列的页（整页插图）进正文
+    // 表格：`页:块` → 整张表；表里的字画在第一块所在的页，选中、修饰按那一页分桶
+    const tableOf = new Map<string, GujiTableView>();
+    for (const v of tables) for (const p of v.parts) tableOf.set(p, v);
+    const tableOwner = new Map<string, number>();
+    const tableStarts = new Map<string, number>();
+    const reflowChar = (ch: ReflowChar['charData'], col: number, start?: ReflowColStart): ReflowChar => {
+      // 大多数字不挂标点：共用空数组，不给 3 万个字各建三个数组（手机首帧，GUJI-628 P2）
+      const here = punctMap.get(ch.id);
+      const { before: beforePuncts, after: afterPuncts } = here ? splitPuncts(here) : NO_SPLIT;
+      return { charData: ch, col, beforePuncts, afterPuncts, ...(start ? { start } : {}), ...(here?.some((p) => p.kind === 'break' && p.pos !== 'before') ? { breakAfter: true as const } : {}) };
+    };
     const builtAll: ReflowPage[] = allPagesData.map((pData): ReflowPage => {
-      if (!pData.columns.some((c) => c.chars.length > 0 || c.kind === 'figure')) {
+      if (!pData.columns.some((c) => c.chars.length > 0 || c.kind === 'figure') && !pData.tables?.length) {
         return { page: pData.page, paragraphs: [], empty: true, ...(pData.label ? { label: pData.label } : {}) };
       }
-      const sortedCols = [...pData.columns].sort((a, b) => a.col - b.col);
+      const sortedCols = columnsInOrder(pData.columns);
       const paragraphs: ReflowParagraph[] = [];
       let currentChars: ReflowChar[] = [];
       // 段首字带标题符的段是标题（spec/04 v0.2 §4.2：标题到下一个分段符为止）
@@ -249,9 +265,34 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
       // 本页最后一个非提行列的行首空格数：下一页首列与它比，缩进相同就是同一段接着写
       let tailLead: number | undefined;
       // 插图块（图列）：正文在这里断开，块插在第 before 段之前
-      const blocks: ReflowFigBlock[] = [];
+      const blocks: ReflowBlockItem[] = [];
+      // 表格：第一块在本页的，整张画在这里；续到本页的已经画在前面那页，这里只记下本页从表里哪个字开始
+      const placed = new Set<GujiTableView>();
+      let leadFirstId: string | undefined;
+      const placeTable = (tab: number) => {
+        const v = tableOf.get(`${pData.page}:${tab}`);
+        if (!v || placed.has(v)) return;
+        const atTop = placed.size === 0 && paragraphs.length === 0 && blocks.length === 0 && currentChars.length === 0;
+        placed.add(v);
+        if (currentChars.length > 0) pushPara();
+        else if (paragraphs.length === 0) leadStarts = true;
+        pendingBlank = 0;
+        if (v.pages[0] === pData.page) {
+          const chars = new Map(v.chars.map((ch) => [ch.id, reflowChar(ch as unknown as ReflowChar['charData'], 0)] as const));
+          blocks.push({ before: paragraphs.length, table: v, chars });
+          for (const ch of v.chars) tableOwner.set(ch.id, pData.page);
+        } else if (atTop) {
+          leadFirstId = v.chars.find((ch) => ch.id.startsWith(`${pData.page}:`))?.id;
+          // 横着接的表各页在同一行里，滚动时分不出到了哪一页，不标
+          if (leadFirstId && v.row === 'strip') tableStarts.set(leadFirstId, pData.page);
+        }
+      };
 
       for (const col of sortedCols) {
+        if (col.kind === 'table') {
+          if (col.tab !== undefined) placeTable(col.tab);
+          continue;
+        }
         if (col.kind === 'figure' && col.fig) {
           if (currentChars.length > 0) pushPara();
           // 本页第一样东西就是图：原件在此另起一段，分叶线关时也不并入上一页末段
@@ -272,33 +313,27 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
         if (!elevated(col)) tailLead = col.lead_blank || 0;
         let first = true;
         for (const ch of col.chars) {
-          // 大多数字不挂标点：共用空数组，不给 3 万个字各建三个数组（手机首帧，GUJI-628 P2）
           const here = punctMap.get(ch.id);
-          const { before: beforePuncts, after: afterPuncts } = here ? splitPuncts(here) : NO_SPLIT;
-          const hasBreak = !!here && here.some((p) => p.kind === 'break' && p.pos !== 'before');
           // 标题符：在本字之前结束上一段（分段符只锚段末字之后，pos=before 的不认）
           if (here && here.some((p) => p.kind === 'heading')) {
             if (currentChars.length > 0) pushPara();
             else if (paragraphs.length === 0) leadStarts = true;
           }
 
-          currentChars.push({
-            charData: ch,
-            col: col.col,
-            beforePuncts,
-            afterPuncts,
-            ...(first && start ? { start } : {}),
-          });
+          const rc = reflowChar(ch, col.col, first ? start : undefined);
+          currentChars.push(rc);
           first = false;
 
           // 遇到自然段分段符 (guji-punct 中的 break 标记)
-          if (hasBreak) pushPara();
+          if (rc.breakAfter) pushPara();
         }
       }
 
       // 页尾剩下的字没有 break 收尾：句子可能跨页接着写（pageBreaks 关时与下一页首段合并，overview#527）
       const endsOpen = currentChars.length > 0;
       if (endsOpen) pushPara();
+      // 一个字都没有的表（整块待录）没有短行，排在页尾
+      for (const tb of pData.tables ?? []) placeTable(tb.tab);
 
       return {
         page: pData.page,
@@ -309,6 +344,8 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
         ...(pData.label ? { label: pData.label } : {}),
         ...(pendingBlank > 0 ? { trailingBlank: pendingBlank } : {}),
         ...(blocks.length > 0 ? { blocks } : {}),
+        ...(leadFirstId ? { leadFirstId, tableLead: true as const } : {}),
+        ...(placed.size > 0 && blocks.length === 0 && paragraphs.length === 0 ? { inTable: true as const } : {}),
       };
     });
     // 开头的无字页（封面、书脊签）不出占位条：章从第一个有字的页起，起始页与以前一致；整章都无字则全留。
@@ -318,7 +355,8 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     // 分叶分割线关＝连续阅读：页尾无 break 收尾的末段与下一页首段并成一段，句子跨页不断（overview#527）。
     // 字 id 不变；并入上一页 <section> 渲染的字记在 mergedOwner（选中集合要按渲染位置分桶），
     // 下一页的页锚点改指它的首字（leadFirstId）。下一页首字带抬头／行首空格／前置空列时是原件的另起一段，不并。
-    const mergedOwner = new Map<string, number>();
+    // 表格里的字同样记在这里：跨页的整张表都画在第一页
+    const mergedOwner = tableOwner;
     if (!pageBreaks) {
       // 下一页首列另起一段的版式：前有空列，或比上一页末尾正文列缩得更深（如进入低格的案语）。
       // 抬头／平抬是敬称提行，句子照常接着写，不算另起一段；缩进与上一页相同（总叙整段低一格）也照并。
@@ -350,10 +388,10 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
       }
     }
     // 首段并进上一页的页：它的首字 id → 页号（渲染时给那个字标 data-page-start，页锚点一次 querySelectorAll 就能取齐）
-    const pageStarts = new Map<string, number>();
-    for (const pg of built) if (pg.leadFirstId) pageStarts.set(pg.leadFirstId, pg.page);
+    const pageStarts = tableStarts;
+    for (const pg of built) if (pg.leadFirstId && !pg.tableLead) pageStarts.set(pg.leadFirstId, pg.page);
     return { pages: built, mergedOwner, pageStarts };
-  }, [pages, pageData, punctMap, pageBreaks, emptyPages]);
+  }, [pages, pageData, punctMap, pageBreaks, emptyPages, tables]);
   const reflowPages = reflow.pages;
   const reflowRef = useRef(reflowPages);
   reflowRef.current = reflowPages;
@@ -363,7 +401,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   // 其余在空闲时每批约 BATCH_CHARS 字往后补；要跳到还没渲染的页（锚点、书影翻页、点书影的字）就先补到那一页。
   // 字数不到首批的章（单测样例、短章）一次渲染完，与改前一致。
   const pageCharCounts = useMemo(
-    () => reflowPages.map((pg) => pg.paragraphs.reduce((n, para) => n + para.chars.length, 0)),
+    () => reflowPages.map((pg) => pg.paragraphs.reduce((n, para) => n + para.chars.length, 0) + (pg.blocks ?? []).reduce((n, b) => n + (b.table?.chars.length ?? 0), 0)),
     [reflowPages],
   );
   const pagesWithin = useCallback((from: number, budget: number) => {
@@ -380,9 +418,14 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     setBatch({ sig: chapterSig, n: shownCount });
   }
   shownCount = Math.min(shownCount, reflowPages.length);
-  const allShown = shownCount >= reflowPages.length;
+  const allPagesShown = shownCount >= reflowPages.length;
+  // 很大的表（一张几万字）自己分批往下补行：每补一批 tableTick 加一，等着某个字出来的滚动据此再试一次
+  const [tableTick, setTableTick] = useState(0);
+  const tablesDone = useRef(new Set<string>());
+  const allShown = allPagesShown && tables.every((v) => v.chars.length <= BIG_TABLE_CHARS || tablesDone.current.has(v.key));
+  const renderTick = shownCount + tableTick * 1e6;
   useEffect(() => {
-    if (allShown) return;
+    if (allPagesShown) return;
     const idle = (cb: () => void) => {
       const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void };
       if (w.requestIdleCallback) { const h = w.requestIdleCallback(cb, { timeout: 300 }); return () => w.cancelIdleCallback?.(h); }
@@ -390,14 +433,14 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
       return () => clearTimeout(t);
     };
     return idle(() => setBatch((b) => (b.sig === chapterSig ? { sig: b.sig, n: Math.max(b.n, pagesWithin(b.n, BATCH_CHARS)) } : b)));
-  }, [allShown, shownCount, chapterSig, pagesWithin]);
+  }, [allPagesShown, shownCount, chapterSig, pagesWithin]);
   /** 让第 page 页（扫描页号）及其后一页进入渲染；已在渲染范围内就什么也不做 */
   const ensurePageShown = useCallback((page: number) => {
     const idx = reflowRef.current.findIndex((pg) => pg.page >= page);
     const need = (idx < 0 ? reflowRef.current.length : idx) + 2;
     setBatch((b) => (b.n >= need ? b : { ...b, n: need }));
   }, []);
-  const shownPages = allShown ? reflowPages : reflowPages.slice(0, shownCount);
+  const shownPages = allPagesShown ? reflowPages : reflowPages.slice(0, shownCount);
   // 缺页注记归到「页号 ≤ afterPage 的最后一页」之后（那页没有文字也照样挂在前一页后面）；排在第一页之前的归 key −1
   const gapsAfter = useMemo(() => {
     const m = new Map<number, ReaderGap[]>();
@@ -435,7 +478,11 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   // 全卷字序：字 id → 序号（对位实体用）
   const charOrder = useMemo(() => {
     const order: string[] = [];
-    for (const pg of reflowPages) for (const para of pg.paragraphs) for (const c of para.chars) order.push(c.charData.id);
+    for (const pg of reflowPages) {
+      const tablesAt = (before: number) => pg.blocks?.forEach((b) => { if (b.table && b.before === before) for (const c of b.table.chars) order.push(c.id); });
+      pg.paragraphs.forEach((para, i) => { tablesAt(i); for (const c of para.chars) order.push(c.charData.id); });
+      tablesAt(pg.paragraphs.length);
+    }
     return order;
   }, [reflowPages]);
 
@@ -512,6 +559,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     // 点专名里的字＝照常点字（高亮书影），不跳条目。条目页一律在新标签页打开，不打断阅读：
     // Ctrl／⌘／Shift 点击交给浏览器（新标签／新窗口），键盘回车自己开新标签页
     figBlock: (info) => latest.current.onFigureBlockClick?.(info),
+    tableProgress: (key, done) => { if (done) tablesDone.current.add(key); setTableTick((n) => n + 1); },
     navigate: (id, e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
@@ -526,8 +574,8 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   // 字 id → 元素：悬停、点书影定位都要按 id 找字，不再每次在 3 万个节点里 querySelector（GUJI-630）。
   // 懒建；查不到或元素已脱离文档（换章、重排）就重建一次，同一份排版只重建一次
   // 已渲染的页数也算进「同一份排版」：分批渲染每补一批，DOM 里就多出一批字
-  const shownRef = useRef(shownCount);
-  shownRef.current = shownCount;
+  const shownRef = useRef(renderTick);
+  shownRef.current = renderTick;
   const charEls = useRef<{ for: unknown; n: number; map: Map<string, HTMLElement> } | null>(null);
   const charEl = useCallback((id: string): HTMLElement | null => {
     const cached = charEls.current;
@@ -638,7 +686,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
       const page = parseInt(firstId.split(':')[0], 10);
       if (!isNaN(page)) ensurePageShown(page);
     }
-  }, [selectedCharIds, shownCount, charEl, ensurePageShown]);
+  }, [selectedCharIds, renderTick, charEl, ensurePageShown]);
 
   /** 页的位置锚点：一般是该页的 <section>；首段并入了上一页（分叶线关）时是该页的第一个字 */
   const pageAnchor = (page: number): HTMLElement | null => {
@@ -664,7 +712,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     pageLockUntil.current = Date.now() + 800;
     el.scrollIntoView({ behavior: 'auto', block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollNonce, shownCount]);
+  }, [scrollNonce, renderTick]);
 
   // 目录点标题 → 正文滚到该段开头，书影跟到该页。字还没渲染出来就等下一次（换章时数据后到）
   // 范围 `起~止`（专名出处反查的链接）：滚到起字、居中，并给范围内的字加 guji-hl 高亮；
@@ -705,7 +753,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
       alignWithRetries(block, ch, () => (refYRef.current === null ? 120 : refYRef.current * window.innerHeight), pageLockUntil);
     }
     if (!isNaN(page)) latest.current.onVisiblePageChange?.(page);
-  }, [scrollToAnchor, reflowPages, shownCount, allShown, ensurePageShown, charOrder, charIndex]);
+  }, [scrollToAnchor, reflowPages, renderTick, allShown, ensurePageShown, charOrder, charIndex]);
 
   // `#e=`：本章各处都淡淡标出（一段 <style>，后渲染的页也带上），当前一处用 guji-hl 并居中；「上一处／下一处」在底部
   const [mentionNav, setMentionNav] = useState<{ k: number; nonce: number } | null>(null);
@@ -736,7 +784,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     }
     centerWithRetries(ch, pageLockUntil);
     if (!isNaN(page)) latest.current.onVisiblePageChange?.(page);
-  }, [mentionNav, mentionHits, charOrder, shownCount, allShown, ensurePageShown]);
+  }, [mentionNav, mentionHits, charOrder, renderTick, allShown, ensurePageShown]);
   const mentionCss = useMemo(() => {
     if (!mentionIds || mentionClosed || mentionHits.length === 0) return '';
     const sel: string[] = [];
@@ -831,13 +879,14 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
     updatePageRef.current = () => { if (!raf) raf = requestAnimationFrame(update); };
-    window.addEventListener('scroll', onScroll, { passive: true });
+    // capture：表格自己滚动（表头固定）时也要重判所在页，滚动事件不冒泡
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     // 留到下一帧再判：当场读位置会强制同步排版刚提交的那批正文（换章时是整个首批，近 50ms，GUJI-632）。
     // 起始书影页已按「第一个有字的页」定好，晚一帧判不影响显示
     onScroll();
-    return () => { window.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); updatePageRef.current = () => {}; };
+    return () => { window.removeEventListener('scroll', onScroll, { capture: true }); if (raf) cancelAnimationFrame(raf); updatePageRef.current = () => {}; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasVisibleCb, reflowPages, shownCount]);
+  }, [hasVisibleCb, reflowPages, renderTick]);
   // 指示头挪动（拖动、键盘、偏好变了）：不等滚动，立刻按新参考线重判一次页
   useEffect(() => { if (indicatorOn) updatePageRef.current(); }, [indicatorOn, effectiveY]);
 
@@ -985,6 +1034,7 @@ interface PageHandlers {
   leave: () => void;
   navigate: (id: string, e: React.MouseEvent<HTMLAnchorElement>) => void;
   figBlock: (info: { page: number; fig: string; box?: [number, number, number, number] }) => void;
+  tableProgress: (key: string, done: boolean) => void;
 }
 
 const NO_DECO_ATTRS = {};
@@ -1053,11 +1103,16 @@ function useSelectedByPage(selected: ReadonlySet<string>, mergedOwner: ReadonlyM
 
 /** 列的版式字段，挂在本列首字上（spec/02 §4.3） */
 type ReflowColStart = { raised?: number; leadBlank?: number; blankBefore: number };
-type ReflowChar = { charData: PageWarpData['columns'][0]['chars'][0]; col: number; beforePuncts: PunctEntry[]; afterPuncts: PunctEntry[]; start?: ReflowColStart };
+type ReflowChar = { charData: PageWarpData['columns'][0]['chars'][0]; col: number; beforePuncts: PunctEntry[]; afterPuncts: PunctEntry[]; start?: ReflowColStart; /** 字后有分段符（正文段在这里断开，表格的格在这里换行） */ breakAfter?: true };
 /** `heading`：本段是标题（段首字带标题符），`level` 是 `#` 的个数，`anchor` 是段首字的格位 key */
 type ReflowParagraph = { id: string; chars: ReflowChar[]; heading?: ReflowHeading };
 /** 插图块（图列）：排在第 `before` 段之前；`before` 等于段数就在页尾 */
-type ReflowFigBlock = { before: number; fig: string; box?: [number, number, number, number] };
+type ReflowFigBlock = { before: number; fig: string; box?: [number, number, number, number]; table?: undefined };
+/** 整张表，位置写法同插图块；`chars` 是字 id → 带标点的字 */
+type ReflowTableBlock = { before: number; table: GujiTableView; chars: ReadonlyMap<string, ReflowChar> };
+type ReflowBlockItem = ReflowFigBlock | ReflowTableBlock;
+/** 正文页的列：阅读器给的是 `GujiPageInfo` 的列，比书影几何多几个版式字段 */
+type TextPageColumn = PageWarpData['columns'][number] & { tab?: number; pos?: [number, number, number] };
 /** `toc: false`＝副题行：排成标题，但不进目录、不参与「当前标题」 */
 type ReflowHeading = { level: number; anchor: string; toc?: false };
 type ReflowPage = {
@@ -1065,8 +1120,8 @@ type ReflowPage = {
   /** 版心叶次；有则页码处优先显示 */
   label?: string;
   paragraphs: ReflowParagraph[];
-  /** 本页的插图块，按读序 */
-  blocks?: ReflowFigBlock[];
+  /** 本页的插图块、表格，按读序 */
+  blocks?: ReflowBlockItem[];
   /** 无字页（表格页、封面、空白页等）：只渲染占位条 */
   empty?: true;
   /** 页尾的空列数 */
@@ -1075,6 +1130,10 @@ type ReflowPage = {
   endsOpen?: boolean;
   /** 本页首段已并入上一页时，本页第一个字的 id（页锚点用它，不用 <section>） */
   leadFirstId?: string;
+  /** `leadFirstId` 是前面那张表里的字（表跨页续到本页） */
+  tableLead?: true;
+  /** 本页的内容全在前面那张跨页的表里：只留一个看不见的页锚点 */
+  inTable?: true;
   /** 本页最后一个非提行（非抬头、非平抬）列的行首空格数 */
   tailLead?: number;
   /** 本页第一个字前有分段符（pos=before）或标题符：原件在此另起一段，分叶线关时也不并入上一页末段 */
@@ -1159,12 +1218,15 @@ const PageSection = React.memo(function PageSection({
   const shown = useMemo(() => {
     const m = new Map<string, string>();
     if (!convert) return m;
-    for (const para of pGroup.paragraphs) {
+    const units = pGroup.paragraphs.map((para) => para.chars);
+    // 表格按格转换，一格一句
+    for (const b of pGroup.blocks ?? []) if (b.table) for (const cell of b.table.cells) for (const line of cell.lines) units.push(line.map((ch) => b.chars.get(ch.id)!));
+    for (const unit of units) {
       // 规范层（overview#525）：有 convert（通行繁體／簡體档）时，该位有人审过的 norm 就先用它代替原字，再整段转换；
       // 没有 convert＝原字档，忽略 norm。该位没有 norm 条目时与改前完全一致（照旧走 convert 里的全局异体字表）
-      const chars = convertChars(para.chars.map((c) => (c.charData.fig ? c.charData.char : c.charData.norm ?? c.charData.char)), convert);
+      const chars = convertChars(unit.map((c) => (c.charData.fig ? c.charData.char : c.charData.norm ?? c.charData.char)), convert);
       // 图片格是 □ 占位：繁简转换不碰
-      para.chars.forEach((c, i) => m.set(c.charData.id, c.charData.fig ? c.charData.char : chars[i]));
+      unit.forEach((c, i) => m.set(c.charData.id, c.charData.fig ? c.charData.char : chars[i]));
     }
     return m;
   }, [pGroup, convert]);
@@ -1176,10 +1238,81 @@ const PageSection = React.memo(function PageSection({
     const mark = markOpts ? transformMark(p.mark, markOpts) : p.mark;
     return mark ? <span key={p.id} className="guji-text-punct" data-punct-id={p.id}>{mark}</span> : null;
   };
-  const figBlocksAt = (before: number) => pGroup.blocks?.map((b, bi) => b.before === before && (
+  // 一串字：专名成组、标点外挂；正文段与表格的格共用
+  const renderChars = (chars: ReflowChar[]) => groupByEntity(chars, entityOfChar).map((run, ri) => {
+    const nodes = run.chars.map(({ charData: ch, beforePuncts: allBefore, afterPuncts: allPuncts, start }, ci) => {
+      // 专名线不画到首字前、末字后的标点上：实体首字的前置标点、末字的后置标点放到链接外面
+      const isFirstOfEntity = !!run.entity && ci === 0;
+      const isLastOfEntity = !!run.entity && ci === run.chars.length - 1;
+      const beforePuncts = isFirstOfEntity ? [] : allBefore;
+      const afterPuncts = isLastOfEntity ? [] : allPuncts;
+      const figCont = !!ch.fig && ci > 0 && run.chars[ci - 1].charData.fig === ch.fig;
+      let figCells = 1;
+      if (ch.fig && !figCont) while (run.chars[ci + figCells]?.charData.fig === ch.fig) figCells++;
+      const cls = `guji-text-char${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${start?.raised ? ' is-raised' : ''}`;
+      return (
+        <React.Fragment key={ch.id}>
+          {start && start.blankBefore > 0 && <BlankCols n={start.blankBefore} />}
+          {beforePuncts.map(punct)}
+          {ch.fig ? (
+            <FigCell id={ch.id} fig={ch.fig} info={figures?.get(ch.fig)} figUrl={figUrl} cells={figCells} cont={figCont}
+              className={cls} pageStart={pageStarts.get(ch.id)}>{show(ch)}</FigCell>
+          ) : <><span
+            data-char-id={ch.id}
+            data-page-start={pageStarts.get(ch.id)}
+            {...decoAttrs(decorations?.get(ch.id))}
+            style={decoStyle(decorations?.get(ch.id))}
+            className={`guji-text-char${decoClass(decorations?.get(ch.id))}${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${ch.lacuna || (ch.pending && ch.char === '□') ? ' is-lacuna' : ''}${ch.unk ? ' is-unk' : ''}${ch.pending ? ' is-pending' : ''}${ch.lacuna && ch.guess_c ? ' has-guess' : ''}${ch.guess ? ' is-guess' : ''}${ch.zi ? ' is-zi' : ''}${ringOfChar.has(ch.id) ? ' is-ring' : ''}${start?.raised ? ' is-raised' : ''}`}
+            data-raised={start?.raised || undefined}
+            data-ring={ringOfChar.get(ch.id)}
+            data-guji-guess={ch.lacuna && ch.guess_c ? ch.guess_c : undefined}
+            title={decorations?.get(ch.id)?.title ?? (ch.unk ? t('reader.unkChar', { label: convert ? convert(ch.unk) : ch.unk }) : ch.pending ? t('reader.pendingReason', { label: convert ? convert(pendingReasonLabel(ch.pending)) : pendingReasonLabel(ch.pending) }) : ch.lacuna ? (ch.guess_c ? t('reader.lacunaGuess', { guess: convert ? convert(ch.guess_c) : ch.guess_c }) : t('detail.lacuna')) : ch.zi ? t('detail.composedChar', { label: ch.zi }) : ch.guess ? t('reader.charGuess') : undefined)}
+          >
+            {show(ch)}
+          </span>{decorations?.get(ch.id)?.insertAfter && <span className="bim-cd-ins" aria-hidden="true" data-cd-ins={decorations.get(ch.id)!.insertAfter} />}</>}
+          {/* 外挂注入标点 (不带 data-char-id，对底本坐标完全透明) */}
+          {afterPuncts.map(punct)}
+        </React.Fragment>
+      );
+    });
+    if (!run.entity) return <React.Fragment key={`r${ri}`}>{nodes}</React.Fragment>;
+    const head = run.chars[0].beforePuncts.map(punct);
+    const tail = run.chars[run.chars.length - 1].afterPuncts.map(punct);
+    return (
+      <React.Fragment key={`${run.entity.key}@${ri}`}>
+        {head}
+        <EntityMark
+          span={run.entity}
+          label={run.chars.map((c) => show(c.charData)).join('')}
+          hasBrackets
+          plain={run.entity.kind === 'work' && (plainBooks || (!!run.entity.anchor && framedStarts.has(run.entity.anchor.start)))}
+          loader={entityLoader}
+          buildHref={buildHref}
+          onNavigate={handlers.navigate}
+          cardNewTab
+          renderText={() => nodes}
+          hoverDelayMs={250}
+        />
+        {tail}
+      </React.Fragment>
+    );
+  });
+  // 表格格里的一行：格里有分段符的，在那里换行
+  const renderLine = (chars: ReflowChar[]) => {
+    const parts: ReflowChar[][] = [[]];
+    for (const c of chars) {
+      parts[parts.length - 1].push(c);
+      if (c.breakAfter) parts.push([]);
+    }
+    return parts.filter((p) => p.length > 0).map((p, i) => <React.Fragment key={p[0].charData.id}>{i > 0 && <br />}{renderChars(p)}</React.Fragment>);
+  };
+  const blocksAt = (before: number) => pGroup.blocks?.map((b, bi) => b.before === before && (b.table ? (
+    <TableBlock key={b.table.key} table={b.table} convert={convert} onProgress={handlers.tableProgress}
+      renderLine={(line) => renderLine(line.map((ch) => b.chars.get(ch.id)!))} />
+  ) : (
     <FigBlock key={`fig-${b.fig}-${bi}`} fig={b.fig} info={figures?.get(b.fig)} figUrl={figUrl}
       onClick={() => handlers.figBlock({ page: pGroup.page, fig: b.fig, ...(b.box ? { box: b.box } : {}) })} />
-  ));
+  )));
   if (pGroup.empty) {
     const no = pGroup.label ?? pGroup.page;
     const todo = emptyKind === 'todo';
@@ -1203,6 +1336,7 @@ const PageSection = React.memo(function PageSection({
       </section>
     );
   }
+  if (pGroup.inTable) return <section data-page-section={pGroup.page} data-in-table="" className="guji-page-section" style={{ position: 'relative', scrollMarginTop: 96 }} />;
   return (
     <section
       data-page-section={pGroup.page}
@@ -1239,71 +1373,14 @@ const PageSection = React.memo(function PageSection({
 
       {pGroup.paragraphs.map((para, pi) => (
         <React.Fragment key={para.id}>
-        {figBlocksAt(pi)}
+        {blocksAt(pi)}
         <ReflowBlock heading={para.heading}>
-          {groupByEntity(para.chars, entityOfChar).map((run, ri) => {
-            const nodes = run.chars.map(({ charData: ch, beforePuncts: allBefore, afterPuncts: allPuncts, start }, ci) => {
-              // 专名线不画到首字前、末字后的标点上：实体首字的前置标点、末字的后置标点放到链接外面
-              const isFirstOfEntity = !!run.entity && ci === 0;
-              const isLastOfEntity = !!run.entity && ci === run.chars.length - 1;
-              const beforePuncts = isFirstOfEntity ? [] : allBefore;
-              const afterPuncts = isLastOfEntity ? [] : allPuncts;
-              const figCont = !!ch.fig && ci > 0 && run.chars[ci - 1].charData.fig === ch.fig;
-              let figCells = 1;
-              if (ch.fig && !figCont) while (run.chars[ci + figCells]?.charData.fig === ch.fig) figCells++;
-              const cls = `guji-text-char${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${start?.raised ? ' is-raised' : ''}`;
-              return (
-                <React.Fragment key={ch.id}>
-                  {start && start.blankBefore > 0 && <BlankCols n={start.blankBefore} />}
-                  {beforePuncts.map(punct)}
-                  {ch.fig ? (
-                    <FigCell id={ch.id} fig={ch.fig} info={figures?.get(ch.fig)} figUrl={figUrl} cells={figCells} cont={figCont}
-                      className={cls} pageStart={pageStarts.get(ch.id)}>{show(ch)}</FigCell>
-                  ) : <><span
-                    data-char-id={ch.id}
-                    data-page-start={pageStarts.get(ch.id)}
-                    {...decoAttrs(decorations?.get(ch.id))}
-                    style={decoStyle(decorations?.get(ch.id))}
-                    className={`guji-text-char${decoClass(decorations?.get(ch.id))}${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${ch.lacuna || (ch.pending && ch.char === '□') ? ' is-lacuna' : ''}${ch.unk ? ' is-unk' : ''}${ch.pending ? ' is-pending' : ''}${ch.lacuna && ch.guess_c ? ' has-guess' : ''}${ch.guess ? ' is-guess' : ''}${ch.zi ? ' is-zi' : ''}${ringOfChar.has(ch.id) ? ' is-ring' : ''}${start?.raised ? ' is-raised' : ''}`}
-                    data-raised={start?.raised || undefined}
-                    data-ring={ringOfChar.get(ch.id)}
-                    data-guji-guess={ch.lacuna && ch.guess_c ? ch.guess_c : undefined}
-                    title={decorations?.get(ch.id)?.title ?? (ch.unk ? t('reader.unkChar', { label: convert ? convert(ch.unk) : ch.unk }) : ch.pending ? t('reader.pendingReason', { label: convert ? convert(pendingReasonLabel(ch.pending)) : pendingReasonLabel(ch.pending) }) : ch.lacuna ? (ch.guess_c ? t('reader.lacunaGuess', { guess: convert ? convert(ch.guess_c) : ch.guess_c }) : t('detail.lacuna')) : ch.zi ? t('detail.composedChar', { label: ch.zi }) : ch.guess ? t('reader.charGuess') : undefined)}
-                  >
-                    {show(ch)}
-                  </span>{decorations?.get(ch.id)?.insertAfter && <span className="bim-cd-ins" aria-hidden="true" data-cd-ins={decorations.get(ch.id)!.insertAfter} />}</>}
-                  {/* 外挂注入标点 (不带 data-char-id，对底本坐标完全透明) */}
-                  {afterPuncts.map(punct)}
-                </React.Fragment>
-              );
-            });
-            if (!run.entity) return <React.Fragment key={`r${ri}`}>{nodes}</React.Fragment>;
-            const head = run.chars[0].beforePuncts.map(punct);
-            const tail = run.chars[run.chars.length - 1].afterPuncts.map(punct);
-            return (
-              <React.Fragment key={`${run.entity.key}@${ri}`}>
-                {head}
-                <EntityMark
-                  span={run.entity}
-                  label={run.chars.map((c) => show(c.charData)).join('')}
-                  hasBrackets
-                  plain={run.entity.kind === 'work' && (plainBooks || (!!run.entity.anchor && framedStarts.has(run.entity.anchor.start)))}
-                  loader={entityLoader}
-                  buildHref={buildHref}
-                  onNavigate={handlers.navigate}
-                  cardNewTab
-                  renderText={() => nodes}
-                  hoverDelayMs={250}
-                />
-                {tail}
-              </React.Fragment>
-            );
-          })}
+          {renderChars(para.chars)}
           {pi === pGroup.paragraphs.length - 1 && pGroup.trailingBlank ? <BlankCols n={pGroup.trailingBlank} /> : null}
         </ReflowBlock>
         </React.Fragment>
       ))}
-      {figBlocksAt(pGroup.paragraphs.length)}
+      {blocksAt(pGroup.paragraphs.length)}
     </section>
   );
 });

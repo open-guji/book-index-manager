@@ -31,7 +31,7 @@ export interface CharGeometry {
 export interface ColumnGeometry {
   col: number;
   /** 列类别与版式字段（spec/02 §4.3）：空列 `blank`、抬头格数、行首空格数；缺省＝正文列、0、0 */
-  kind?: 'body' | 'banxin' | 'blank' | 'figure';
+  kind?: 'body' | 'banxin' | 'blank' | 'figure' | 'table';
   /** 图列（`kind: 'figure'`，插图块）：占几列、图 id、cord 里的框 `[x0,y0,x1,y1]` */
   span?: number;
   fig?: string;

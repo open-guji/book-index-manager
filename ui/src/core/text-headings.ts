@@ -6,6 +6,7 @@
  * - 版本 index.json 章条目的 `headings`（book-text 脚本从各册 punct 抽出的缓存），全书目录一次画出；
  * - 没有缓存时，当前打开的这一册从已取到的 char＋punct 现算（`headingsFromPunct`）。
  */
+import { columnsInOrder } from './guji-tables';
 
 /** 目录里的一个标题 */
 export interface TextHeading {
@@ -29,7 +30,7 @@ export interface HeadingPunct {
 
 /** 现算标题要用的页（`adaptCharCord` 的页即可）：按读序给出每列的字 */
 export interface HeadingPage {
-    columns: { col: number; chars: { id: string; char: string }[] }[];
+    columns: { col: number; kind?: string; chars: { id: string; char: string }[] }[];
 }
 
 const HEADING_MARK = /^#{1,6}$/;
@@ -73,7 +74,7 @@ export function headingsFromPunct(pages: readonly HeadingPage[] | null | undefin
         cur = null;
     };
     for (const page of pages) {
-        const cols = [...page.columns].sort((a, b) => a.col - b.col);
+        const cols = columnsInOrder(page.columns);
         for (const col of cols) {
             for (const ch of col.chars) {
                 const here = byAnchor.get(ch.id) ?? [];
