@@ -36,10 +36,33 @@ export interface GujiPageChar {
     fig?: string;
     /** 无法识别字（char v0.5 `unk`，spec/02 §4.9）：图上是字、认不出、Unicode 没有；值是部件描述（如「左王右旦」）。`char` 仍是 `□`，阅读器暂显示「？」 */
     unk?: string;
+    /** 表格格内第几段（char v0.9 `seg`，spec/12）：几段不连读，显示时另起一行；缺省＝第 1 段 */
+    seg?: number;
 }
 
-/** 列类别（spec/02 §4.3、§4.7）：`blank` 空列（无字）、`banxin` 版心列、`figure` 图列（插图块，无字）；缺省正文列 */
-export type GujiColumnKind = 'body' | 'banxin' | 'blank' | 'figure';
+/** 列类别（spec/02 §4.3、§4.7）：`blank` 空列（无字）、`banxin` 版心列、`figure` 图列（插图块，无字）、`table` 表格短行（char v0.9，spec/12）；缺省正文列 */
+export type GujiColumnKind = 'body' | 'banxin' | 'blank' | 'figure' | 'table';
+
+/** 本页印了的一块表（char v0.9 `pages[].tables[]`）：`size` 是 [竖栏数, 横栏数] */
+export interface GujiPageTable {
+    tab: number;
+    size: [number, number];
+    merge?: { at: [number, number]; span: [number, number] }[];
+    /** 整块还没录 */
+    todo?: true;
+}
+
+/** 整张表怎么由各页的块接起来（char v0.9 顶层 `tables[]`，spec/12 §五），字段名照原文件 */
+export interface GujiTableDef {
+    id: string;
+    title?: string;
+    note?: string;
+    /** 现代的一行＝印本的一个竖栏（strip，缺省）或一个横栏（tier） */
+    row?: 'strip' | 'tier';
+    head?: { strips?: number; tiers?: number };
+    parts: { page: number; tab?: number; join?: boolean; strips?: number[]; tiers?: number[]; head_seg?: number }[];
+    merge?: { at: [number, number]; span: [number, number] }[];
+}
 
 /** 同章 fig.json（spec/09）里的一张图，阅读器要用的部分 */
 export interface GujiFigure {
@@ -64,7 +87,8 @@ export interface GujiPageInfo {
     /** 版心叶次（刻本上的叶码，原样照录，如「一」「十二」）；有则页码处优先显示它 */
     label?: string;
     /**
-     * 按列分组、列内保持文件里的阅读顺序；`col` 小的在右（竖排从右往左）。
+     * 按列分组、列内保持文件里的阅读顺序；`col` 小的在右（竖排从右往左）。有表格短行的页保持文件里的先后，不能按 `col` 排
+     * （用 `columnsInOrder`）。
      * `raised`（抬头格数）、`lead_blank`（行首空格数）、`kind` 是列的版式字段，缺省＝0／0／正文列；
      * `kind: 'blank'` 的空列 `chars` 为空，也保留在这里。
      */
@@ -78,15 +102,23 @@ export interface GujiPageInfo {
         span?: number;
         fig?: string;
         figBox?: [number, number, number, number];
+        /** 表格短行（`kind: 'table'`）：页内第几块表、[竖栏, 横栏, 格内行]；格内空行 `chars` 为空也保留 */
+        tab?: number;
+        pos?: [number, number, number];
     }[];
+    /** 本页印了哪几块表 */
+    tables?: GujiPageTable[];
+    /** 从本页起的整张表（顶层 `tables[]` 按第一块所在页分到各页） */
+    tableDefs?: GujiTableDef[];
 }
 
 /** 单个字符：恰好一个码点（代理对算一个字） */
 const isSingleChar = (v: unknown): v is string => typeof v === 'string' && Array.from(v).length === 1;
 
-/** 标点条目的类别：point 点号与成对标号／break 分段符／heading 标题符（guji-format spec/04 v0.2 §4.2） */
-export type PunctKind = 'point' | 'break' | 'heading';
-const PUNCT_KINDS: ReadonlySet<string> = new Set(['point', 'break', 'heading']);
+/** 标点条目的类别：point 点号与成对标号／break 分段符／heading 标题符（guji-format spec/04 v0.2 §4.2）／tab 表格格内的制表符（v0.5，spec/12 §五） */
+export type PunctKind = 'point' | 'break' | 'heading' | 'tab';
+const PUNCT_KINDS: ReadonlySet<string> = new Set(['point', 'break', 'heading', 'tab']);
+const TAB_MARK = /^\t+$/;
 const HEADING_MARK = /^#{1,6}$/;
 
 /**
@@ -94,6 +126,7 @@ const HEADING_MARK = /^#{1,6}$/;
  * `pre_char` 缺省（或 null）即不带；给了但不是单个字符的，整条标点丢弃（不抛错）。
  * 认不得的 `kind` 整条丢弃：不能把它的 `mark` 当普通标点插进正文（spec/04 §六·6）。
  * 标题符（`kind: heading`）只认 `pos: before`、`mark` 为 1～6 个 `#`；`label`／`toc` 只在标题符上保留。
+ * 制表符（`kind: tab`）的 `mark` 只能是一个或几个 `\t`，不是就整条丢弃。
  * 分段符（`kind: break`）只认锚段末字之后（`pos` 缺省或 `after`），`pos: before` 的整条丢弃。
  */
 export function adaptPunctJson(raw: unknown): { id?: string; anchor: string; mark: string; kind?: PunctKind; pos?: 'after' | 'before'; pre_char?: string; label?: string; toc?: boolean }[] {
@@ -112,6 +145,7 @@ export function adaptPunctJson(raw: unknown): { id?: string; anchor: string; mar
         if (p.pos != null && p.pos !== 'after' && p.pos !== 'before') continue;
         const entry: ReturnType<typeof adaptPunctJson>[number] = { id: typeof p.id === 'string' ? p.id : undefined, anchor: p.anchor, mark: p.mark, kind: p.kind, pos: p.pos, pre_char: p.pre_char ?? undefined };
         if (p.kind === 'break' && p.pos === 'before') continue;
+        if (p.kind === 'tab' && !TAB_MARK.test(p.mark)) continue;
         if (p.kind === 'heading') {
             if (p.pos !== 'before' || !HEADING_MARK.test(p.mark)) continue;
             if (typeof p.label === 'string' && p.label.trim()) entry.label = p.label.trim();

@@ -20,10 +20,14 @@
  * `kind: figure` 的图列带成无字的列（`kind: 'figure'`、`span`、`fig`；cord `marks.figure` 对得上就带 `figBox`）。
  * 图本身（说明、文件）在 fig.json，用 {@link adaptFig} 读，由阅读器按图 id 查。没有图的章输出与改前逐字段一致。
  *
+ * char v0.9（spec/12 表格）：`kind: table` 的短行带 `tab`、`pos`（格内空行也留着，靠它看出空开对齐），格带 `seg`，页带 `tables`；
+ * 顶层 `tables[]` 按第一块所在的页挂到 `GujiPageInfo.tableDefs`。有表格的页列序照文件，不按列号重排。换算成整表见 `guji-tables.ts`。
+ *
  * norm（`NNN.norm.json`，规范层）：人审过的「异体→通行字」，按同一个格位 key 挂到字上（`GujiPageChar.norm`），
  * 是可选的第三个参数；不传、传空表、或某位没有条目时输出与改前逐字段一致（overview#525）。
  */
-import type { GujiColumnKind, GujiFigure, GujiPageChar, GujiPageInfo } from './guji-pages';
+import type { GujiColumnKind, GujiFigure, GujiPageChar, GujiPageInfo, GujiPageTable, GujiTableDef } from './guji-pages';
+import { columnsInOrder } from './guji-tables';
 import { PENDING_REASON_RE } from './pending-reasons';
 
 const ANCHOR = /^(\d+):(-?\d+):(-?\d+)([a-z]?)$/;
@@ -71,6 +75,40 @@ function columnExtras(col: Record<string, any>): { kind?: GujiColumnKind; raised
     if (r !== undefined && Number.isInteger(r) && r > 0) out.raised = r;
     const b = num(col.lead_blank);
     if (b !== undefined && Number.isInteger(b) && b > 0) out.lead_blank = b;
+    return out;
+}
+
+const posInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
+const pair = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every(posInt);
+const mergesOf = (raw: unknown) => (Array.isArray(raw) ? raw : []).filter(m => pair(m?.at) && pair(m?.span)).map(m => ({ at: m.at, span: m.span }) as { at: [number, number]; span: [number, number] });
+
+/** 一页的 `tables[]`：格式不对的块丢掉 */
+function pageTables(raw: unknown): GujiPageTable[] {
+    return (Array.isArray(raw) ? raw : []).filter(t => posInt(t?.tab) && pair(t?.size)).map(t => {
+        const merge = mergesOf(t.merge);
+        return { tab: t.tab, size: t.size, ...(merge.length ? { merge } : {}), ...(t.todo === true ? { todo: true as const } : {}) };
+    });
+}
+
+/** 顶层 `tables[]` → 第一块所在页 → 整表定义；格式不对的整张丢掉（那几页退回按页显示） */
+function tableDefs(raw: unknown): Map<number, GujiTableDef[]> {
+    const out = new Map<number, GujiTableDef[]>();
+    const nums = (v: unknown): v is number[] => Array.isArray(v) && v.every(n => n === 0 || posInt(n));
+    const list = raw && typeof raw === 'object' ? (raw as { tables?: unknown }).tables : undefined;
+    for (const t of Array.isArray(list) ? list : []) {
+        if (typeof t?.id !== 'string' || !Array.isArray(t.parts) || t.parts.length === 0) continue;
+        if (!t.parts.every((p: any) => posInt(p?.page) && (p.tab === undefined || posInt(p.tab)) && (p.strips === undefined || nums(p.strips)) && (p.tiers === undefined || nums(p.tiers)))) continue;
+        const merge = mergesOf(t.merge);
+        const def: GujiTableDef = {
+            id: t.id, parts: t.parts,
+            ...(typeof t.title === 'string' && t.title ? { title: t.title } : {}),
+            ...(typeof t.note === 'string' && t.note ? { note: t.note } : {}),
+            ...(t.row === 'tier' ? { row: 'tier' as const } : {}),
+            ...(t.head && typeof t.head === 'object' ? { head: t.head } : {}),
+            ...(merge.length ? { merge } : {}),
+        };
+        out.set(t.parts[0].page, [...(out.get(t.parts[0].page) ?? []), def]);
+    }
     return out;
 }
 
@@ -146,6 +184,14 @@ export function adaptCharCord(charRaw: unknown, cordRaw?: unknown, normRaw?: unk
     const out: GujiPageInfo[] = [];
     const labels = new Map<number, string>();
     const blankOnly = new Map<number, GujiPageInfo['columns']>();
+    const defs = tableDefs(charRaw);
+    const tableExtras = new Map<number, Pick<GujiPageInfo, 'tables' | 'tableDefs'>>();
+    for (const pg of pagesOf(charRaw)) {
+        const pn = num(pg.page);
+        if (pn === undefined) continue;
+        const tables = pageTables(pg.tables);
+        if (tables.length > 0) tableExtras.set(pn, { tables, ...(defs.has(pn) ? { tableDefs: defs.get(pn) } : {}) });
+    }
     for (const pg of pagesOf(charRaw)) {
         const pn = num(pg.page);
         if (pn !== undefined && typeof pg.label === 'string' && pg.label) labels.set(pn, pg.label);
@@ -180,19 +226,26 @@ export function adaptCharCord(charRaw: unknown, cordRaw?: unknown, normRaw?: unk
                     id: cell.a, char: cell.c, slot, pos: slot, sub: m[4] || null, bbox: boxes.get(cell.a) ?? null, ...cellExtras(cell),
                     // 与原字相同的条目没有信息量，不带键
                     ...(nc !== undefined && nc !== cell.c ? { norm: nc } : {}),
+                    ...(col.kind === 'table' && posInt(cell.seg) && cell.seg > 1 ? { seg: cell.seg } : {}),
                 });
+            }
+            if (col.kind === 'table') {
+                // 表格短行：格内空行也留着；位置写得不对的，字照普通列收下
+                const ok = posInt(col.tab) && Array.isArray(col.pos) && col.pos.length === 3 && col.pos.every(posInt);
+                if (ok) columns.push({ col: colNo, chars, kind: 'table', tab: col.tab, pos: col.pos });
+                else if (chars.length > 0) columns.push({ col: colNo, chars });
+                continue;
             }
             const extras = columnExtras(col);
             // 空列（kind: blank）也留着：阅读器要显示空位，不丢列
             if (chars.length > 0 || extras.kind === 'blank') columns.push({ col: colNo, chars, ...extras });
         }
-        if (!columns.some(c => c.chars.length > 0 || c.kind === 'figure')) {
+        if (!columns.some(c => c.chars.length > 0 || c.kind === 'figure') && !tableExtras.has(page)) {
             // 无字页由下面按 cord 的 canvas 收；它的 blank 空列带过去，不丢列
             if (columns.length > 0) blankOnly.set(page, columns);
             continue;
         }
-        // 列号小的在右；同列号重复（不应出现）保持文件顺序
-        columns.sort((a, b) => a.col - b.col);
+        // 列号小的在右；同列号重复（不应出现）保持文件顺序。有表格的页照文件的先后
         const cp = cordPages.get(page);
         out.push({
             page,
@@ -200,7 +253,8 @@ export function adaptCharCord(charRaw: unknown, cordRaw?: unknown, normRaw?: unk
             width: num(cp?.canvas?.width) ?? num(cp?.image?.width) ?? 0,
             height: num(cp?.canvas?.height) ?? num(cp?.image?.height) ?? 0,
             ...(typeof pg.label === 'string' && pg.label ? { label: pg.label } : {}),
-            columns,
+            columns: columnsInOrder(columns),
+            ...tableExtras.get(page),
         });
     }
     // 无字页：char 里没有这一页（或没有格），cord 带了 canvas 的，书影翻页要能翻到
@@ -215,6 +269,7 @@ export function adaptCharCord(charRaw: unknown, cordRaw?: unknown, normRaw?: unk
             height: num(cp.canvas?.height) ?? num(cp.image?.height) ?? 0,
             ...(labels.has(page) ? { label: labels.get(page) } : {}),
             columns: blankOnly.get(page) ?? [],
+            ...tableExtras.get(page),
         });
     }
     return out.sort((a, b) => a.page - b.page);

@@ -64,6 +64,22 @@ export const READER_CSS = `
 .bim-rd-overlay { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: min(420px, calc(100vw - 32px)); pointer-events: none; }
 .bim-rd-overlay > * { pointer-events: auto; }
 @media ${READER_BOTTOM_BAR_QUERY} { .bim-rd-overlay { left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); max-width: none; align-items: stretch; padding: 0 12px; } }
+/* 整张表（char v0.9 表格，spec/12）：自己在限高的框里滚，表头行吸顶、表头列吸左 */
+.guji-table { margin: 1.4em 0; font-family: var(--bimrd-ff, var(--bim-font-serif, "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", serif)); color: ${bim('ink')}; }
+.guji-table figcaption { margin-bottom: 0.5em; text-align: center; font-weight: 600; letter-spacing: 0.05em; }
+.guji-table-note { margin: 0.5em 0 0; color: ${bim('meta-fg')}; font-size: 0.8em; }
+.guji-table-scroll { overflow: auto; max-height: max(20em, calc(100vh - 9rem)); width: fit-content; max-width: 100%; margin: 0 auto; border: 1px solid ${bim('rule')}; border-radius: 4px; scroll-padding: 3em 1em 1em 6em; }
+.guji-table table { border-collapse: separate; border-spacing: 0; width: max-content; margin: 0; font-size: 0.86em; line-height: 1.6; }
+.guji-table th, .guji-table td { min-width: 4.2em; max-width: 7.5em; padding: 0.35em 0.55em; vertical-align: top; text-align: start; font-weight: inherit; border: solid ${bim('rule')}; border-width: 0 1px 1px 0; background: ${bim('page-bg')}; }
+.guji-table .is-more-down { border-bottom-width: 0; padding-bottom: 0; }
+.guji-table .is-more-right { border-right-width: 0; padding-right: 0; }
+.guji-table th { font-weight: 600; background: color-mix(in srgb, ${bim('meta-fg')} 9%, ${bim('page-bg')}); }
+.guji-table th.is-head-row { text-align: center; }
+.guji-table thead { position: sticky; top: 0; z-index: 2; }
+.guji-table th.is-head-col { position: sticky; left: 0; z-index: 1; max-width: 8.5em; }
+.guji-table th .is-solo { font-weight: 400; }
+.guji-table .is-missing { background: repeating-linear-gradient(135deg, transparent 0 5px, ${bim('rule')} 5px 6px); }
+.guji-table-todo { color: ${bim('meta-fg')}; font-size: 0.85em; }
 .bim-rd-selbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border: 1px solid ${bim('rule')}; border-radius: 8px; background: ${bim('card-bg')}; box-shadow: ${bim('shadow-dialog')}; }
 .bim-rd-selbar button { font: inherit; font-size: 13px; min-height: 36px; padding: 4px 12px; border: 1px solid ${bim('rule')}; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
 

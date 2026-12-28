@@ -1,0 +1,90 @@
+{
+ "$schema": "https://open-guji.org/schema/punct/v0.5.json",
+ "version": "0.1.0",
+ "text_version": "0.1.9",
+ "book_id": "988g3f0wsu",
+ "volume": 8,
+ "default_source": "rule:table-tab",
+ "punctuations": [
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1020202:1",
+   "u": 24065,
+   "pre_char": "旦"
+  },
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1020302:1",
+   "u": 24073,
+   "pre_char": "尚"
+  },
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1020402:1",
+   "u": 24083,
+   "pre_char": "虞"
+  },
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1020603:2",
+   "u": 24103,
+   "pre_char": "熊"
+  },
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1020702:1",
+   "u": 24111,
+   "pre_char": "啓"
+  },
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1020802:1",
+   "u": 24119,
+   "pre_char": "封"
+  },
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1020902:1",
+   "u": 24127,
+   "pre_char": "滿"
+  },
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1021001:2",
+   "u": 24134,
+   "pre_char": "度"
+  },
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1021102:1",
+   "u": 24142,
+   "pre_char": "鐸"
+  },
+  {
+   "mark": "\t",
+   "kind": "tab",
+   "pos": "after",
+   "anchor": "109:1021202:1",
+   "u": 24150,
+   "pre_char": "奭"
+  }
+ ]
+}

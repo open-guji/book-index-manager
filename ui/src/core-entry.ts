@@ -134,7 +134,9 @@ export { headingsFromPunct, sanitizeHeadings, nestHeadings, headingKey, parseHea
 export type { TextHeading, HeadingNode } from './core/text-headings';
 export { textLayoutOf, layoutUnit, collectionGroups } from './core/text-layout';
 export type { TextLayout, TextLayoutMode, TextLayoutCollection } from './core/text-layout';
-export type { GujiPageInfo, GujiPageChar, GujiFigure } from './core/guji-pages';
+export type { GujiPageInfo, GujiPageChar, GujiFigure, GujiPageTable, GujiTableDef } from './core/guji-pages';
+export { buildTables, columnsInOrder } from './core/guji-tables';
+export type { GujiTableView, TableCellView } from './core/guji-tables';
 export { adaptCharCord, adaptFig, adaptNorm, adaptNormDetailed } from './core/guji-char-cord';
 export type { NormAdapted } from './core/guji-char-cord';
 export { buildParagraphBlocks, detectGenre } from './core/paragraphize';
