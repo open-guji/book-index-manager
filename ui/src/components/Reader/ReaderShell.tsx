@@ -99,6 +99,11 @@ export interface ReaderShellProps {
     /** 竖排开关（预留，默认不显示） */
     allowVertical?: boolean;
     /**
+     * 显示「只看正文」开关（隐藏夹注，`prefs.hideNotes`）：工具条上「阅读设置」左边一个，窄屏进设置抽屉的「版面」组。
+     * 本章有夹注时才有意义；已开着时不管有没有都留着，免得读者找不到关的地方。缺省不显示
+     */
+    notesToggle?: boolean;
+    /**
      * 「原字」档是否可选（overview#540）。外来文本（维基／Kanripo 等）没有规范层，「原字」无从区别于来源原样，置灰；
      * 自校文本（章条目声明了 norm_file）可选。缺省 true＝与改前一致。
      */
@@ -357,7 +362,7 @@ export function ReaderShell({
     title, subtitle,
     toc, activeKey, tocActiveKey, onSelect, tocHeader, tocCaption,
     images, imagesLoading, renderImageOverlay, gaps, imagePanel = 'auto',
-    prefs, onPrefsChange, paragraphToggle, properNameToggle = true, allowVertical, origScriptAvailable = true,
+    prefs, onPrefsChange, paragraphToggle, properNameToggle = true, notesToggle, allowVertical, origScriptAvailable = true,
     byline, current, workLinkToggle, rail, onReportError, revisedAt,
     backHref, backLabel: backLabelProp, bottomBar = true,
     pager = true,
@@ -624,6 +629,11 @@ export function ReaderShell({
                         <span>{t('reader.workLinks')}</span>
                     </label>
                 )}
+                {(notesToggle || prefs.hideNotes) && (
+                    <button type="button" className="bim-rd-t bim-rd-sp-tg bim-rd-sp-nt" aria-pressed={!!prefs.hideNotes}
+                        title={t('reader.notesOnlyTitle')}
+                        onClick={() => onPrefsChange({ hideNotes: !prefs.hideNotes })}>{t('reader.notesOnly')}</button>
+                )}
                 {allowVertical && (
                     <button type="button" className="bim-rd-t bim-rd-sp-tg" aria-pressed={prefs.writingMode === 'vertical'}
                         onClick={() => onPrefsChange({ writingMode: prefs.writingMode === 'vertical' ? 'horizontal' : 'vertical' })}>{t('reader.vertical')}</button>
@@ -709,6 +719,7 @@ export function ReaderShell({
             data-bb={showBottomBar ? '' : undefined}
             data-set={!showBottomBar && setOpen ? 'open' : undefined}
             data-warp={isWarpMode ? 'true' : undefined}
+            data-hide-notes={prefs.hideNotes ? '' : undefined}
             style={rootStyle}
         >
             <style>{READER_CSS}</style>
@@ -832,6 +843,18 @@ export function ReaderShell({
                         disabled={fs >= FONT_SIZE_STEPS[FONT_SIZE_STEPS.length - 1]}
                         onClick={() => onPrefsChange({ fontSize: stepFontSize(prefs.fontSize, 1) })}
                     >A+</button>
+                    {(notesToggle || prefs.hideNotes) && (
+                        <>
+                            <button
+                                type="button"
+                                className="bim-rd-t bim-rd-bb-dup bim-rd-notes-tg"
+                                aria-pressed={!!prefs.hideNotes}
+                                title={t('reader.notesOnlyTitle')}
+                                onClick={() => onPrefsChange({ hideNotes: !prefs.hideNotes })}
+                            >{t('reader.notesOnly')}</button>
+                            <span className="bim-rd-sep bim-rd-hide-narrow" aria-hidden="true" />
+                        </>
+                    )}
                     <button
                         ref={setBtnRef}
                         type="button"

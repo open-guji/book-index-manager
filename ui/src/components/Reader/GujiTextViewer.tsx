@@ -90,6 +90,8 @@ export interface GujiTextViewerProps {
   bookTitleStyle?: BookTitleStyle;
   /** 书名是否标注：false＝波浪线与书名号都不标（隐去《》〈〉；书名实体也应由宿主筛掉） */
   showWorks?: boolean;
+  /** 只看正文：隐藏夹注（`sub` 列与 `lane` 为 jz_r／jz_l／solo 的字）连同挂在它们上的标点；只改显示，字 id 与书影对位不变 */
+  hideNotes?: boolean;
   /**
    * 本章的图（`adaptFig(fig.json)` 的结果，spec/09）：图片格 `fig` 与图列按图 id 查说明与文件。不传＝所有图都取不到，显示 `〔图：…〕` 标签。
    * 宿主要传稳定引用（useMemo），每页是 memo 组件，身份一变整卷重渲染。
@@ -161,6 +163,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   quoteStyle,
   bookTitleStyle,
   showWorks,
+  hideNotes,
   figures,
   figUrl,
   onFigureBlockClick,
@@ -893,7 +896,7 @@ export const GujiTextViewer: React.FC<GujiTextViewerProps> = ({
   return (
     <div
       ref={containerRef}
-      className="guji-text-pane-content"
+      className={hideNotes ? 'guji-text-pane-content guji-hide-notes' : 'guji-text-pane-content'}
       onClick={onContainerClick}
       onMouseOver={onContainerOver}
       onMouseLeave={onContainerLeave}
@@ -1168,12 +1171,12 @@ export function convertChars(chars: string[], convert: (s: string) => string): s
 }
 
 /** 一段：普通段是 <p>；标题段是 <h2>～<h6>（第 1 级标题用 h2，h1 留给章名） */
-function ReflowBlock({ heading, children }: { heading?: ReflowHeading; children: React.ReactNode }) {
-  if (!heading) return <p className="guji-reflow-paragraph">{children}</p>;
+function ReflowBlock({ heading, allNotes, children }: { heading?: ReflowHeading; allNotes?: boolean; children: React.ReactNode }) {
+  if (!heading) return <p className={allNotes ? 'guji-reflow-paragraph is-all-note' : 'guji-reflow-paragraph'}>{children}</p>;
   const Tag = `h${Math.min(6, heading.level + 1)}` as 'h2';
   return (
     <Tag
-      className={`guji-reflow-paragraph guji-reflow-heading guji-reflow-h${heading.level}`}
+      className={`guji-reflow-paragraph guji-reflow-heading guji-reflow-h${heading.level}${allNotes ? ' is-all-note' : ''}`}
       data-heading-anchor={heading.anchor}
       data-heading-level={heading.level}
       data-heading-toc={heading.toc === false ? '0' : undefined}
@@ -1184,6 +1187,10 @@ function ReflowBlock({ heading, children }: { heading?: ReflowHeading; children:
 }
 
 type RingPos = 'o' | 'f' | 'm' | 'l';
+
+/** 夹注／小注的字：双行夹注（anchor 带 a／b 后缀或 lane＝jz_r／jz_l）与单行小注（solo）。「只看正文」隐藏的就是它们 */
+const isNoteChar = (ch: { sub?: string | null; lane?: string }): boolean =>
+  !!ch.sub || ch.lane === 'solo' || ch.lane === 'jz_r' || ch.lane === 'jz_l';
 
 /** 一页正文。memo：翻页、悬停、选中别页的字都不会让它重渲染 */
 const PageSection = React.memo(function PageSection({
@@ -1234,9 +1241,9 @@ const PageSection = React.memo(function PageSection({
   const show = (ch: { id: string; char: string; unk?: string }) => (ch.unk ? UNK_SHOWN : shown.get(ch.id) ?? ch.char);
   const { t } = useI18n();
   // 外挂标点：按显示偏好改写（引号样式、隐去书名号）；改完为空的不出节点。没传偏好＝原样
-  const punct = (p: PunctEntry) => {
+  const punct = (p: PunctEntry, note?: boolean) => {
     const mark = markOpts ? transformMark(p.mark, markOpts) : p.mark;
-    return mark ? <span key={p.id} className="guji-text-punct" data-punct-id={p.id}>{mark}</span> : null;
+    return mark ? <span key={p.id} className={note ? 'guji-text-punct is-note' : 'guji-text-punct'} data-punct-id={p.id}>{mark}</span> : null;
   };
   // 一串字：专名成组、标点外挂；正文段与表格的格共用
   const renderChars = (chars: ReflowChar[]) => groupByEntity(chars, entityOfChar).map((run, ri) => {
@@ -1249,11 +1256,12 @@ const PageSection = React.memo(function PageSection({
       const figCont = !!ch.fig && ci > 0 && run.chars[ci - 1].charData.fig === ch.fig;
       let figCells = 1;
       if (ch.fig && !figCont) while (run.chars[ci + figCells]?.charData.fig === ch.fig) figCells++;
-      const cls = `guji-text-char${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${start?.raised ? ' is-raised' : ''}`;
+      const note = isNoteChar(ch);
+      const cls = `guji-text-char${note ? ' is-note' : ''}${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${start?.raised ? ' is-raised' : ''}`;
       return (
         <React.Fragment key={ch.id}>
           {start && start.blankBefore > 0 && <BlankCols n={start.blankBefore} />}
-          {beforePuncts.map(punct)}
+          {beforePuncts.map(pp => punct(pp, note))}
           {ch.fig ? (
             <FigCell id={ch.id} fig={ch.fig} info={figures?.get(ch.fig)} figUrl={figUrl} cells={figCells} cont={figCont}
               className={cls} pageStart={pageStarts.get(ch.id)}>{show(ch)}</FigCell>
@@ -1262,7 +1270,7 @@ const PageSection = React.memo(function PageSection({
             data-page-start={pageStarts.get(ch.id)}
             {...decoAttrs(decorations?.get(ch.id))}
             style={decoStyle(decorations?.get(ch.id))}
-            className={`guji-text-char${decoClass(decorations?.get(ch.id))}${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${ch.lacuna || (ch.pending && ch.char === '□') ? ' is-lacuna' : ''}${ch.unk ? ' is-unk' : ''}${ch.pending ? ' is-pending' : ''}${ch.lacuna && ch.guess_c ? ' has-guess' : ''}${ch.guess ? ' is-guess' : ''}${ch.zi ? ' is-zi' : ''}${ringOfChar.has(ch.id) ? ' is-ring' : ''}${start?.raised ? ' is-raised' : ''}`}
+            className={`guji-text-char${note ? ' is-note' : ''}${decoClass(decorations?.get(ch.id))}${selected.has(ch.id) ? ' is-selected' : ''}${ch.sub ? ' is-sub' : ''}${ch.lane === 'solo' ? ' is-solo' : ''}${ch.lacuna || (ch.pending && ch.char === '□') ? ' is-lacuna' : ''}${ch.unk ? ' is-unk' : ''}${ch.pending ? ' is-pending' : ''}${ch.lacuna && ch.guess_c ? ' has-guess' : ''}${ch.guess ? ' is-guess' : ''}${ch.zi ? ' is-zi' : ''}${ringOfChar.has(ch.id) ? ' is-ring' : ''}${start?.raised ? ' is-raised' : ''}`}
             data-raised={start?.raised || undefined}
             data-ring={ringOfChar.get(ch.id)}
             data-guji-guess={ch.lacuna && ch.guess_c ? ch.guess_c : undefined}
@@ -1271,13 +1279,14 @@ const PageSection = React.memo(function PageSection({
             {show(ch)}
           </span>{decorations?.get(ch.id)?.insertAfter && <span className="bim-cd-ins" aria-hidden="true" data-cd-ins={decorations.get(ch.id)!.insertAfter} />}</>}
           {/* 外挂注入标点 (不带 data-char-id，对底本坐标完全透明) */}
-          {afterPuncts.map(punct)}
+          {afterPuncts.map(pp => punct(pp, note))}
         </React.Fragment>
       );
     });
     if (!run.entity) return <React.Fragment key={`r${ri}`}>{nodes}</React.Fragment>;
-    const head = run.chars[0].beforePuncts.map(punct);
-    const tail = run.chars[run.chars.length - 1].afterPuncts.map(punct);
+    const head = run.chars[0].beforePuncts.map(pp => punct(pp, isNoteChar(run.chars[0].charData)));
+    const lastCh = run.chars[run.chars.length - 1];
+    const tail = lastCh.afterPuncts.map(pp => punct(pp, isNoteChar(lastCh.charData)));
     return (
       <React.Fragment key={`${run.entity.key}@${ri}`}>
         {head}
@@ -1374,7 +1383,7 @@ const PageSection = React.memo(function PageSection({
       {pGroup.paragraphs.map((para, pi) => (
         <React.Fragment key={para.id}>
         {blocksAt(pi)}
-        <ReflowBlock heading={para.heading}>
+        <ReflowBlock heading={para.heading} allNotes={para.chars.every((c) => isNoteChar(c.charData))}>
           {renderChars(para.chars)}
           {pi === pGroup.paragraphs.length - 1 && pGroup.trailingBlank ? <BlankCols n={pGroup.trailingBlank} /> : null}
         </ReflowBlock>
