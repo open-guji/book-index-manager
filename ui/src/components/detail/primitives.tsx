@@ -853,6 +853,8 @@ export interface InterlinearOptions {
     jzMaxLength?: number;
     /** 闕文／組字提示（title）用的字典；不传按繁体。组件里传 useI18n().t */
     t?: TFunction;
+    /** 只看正文：不渲染夹注（连内容一起去掉）。两种记法都认 */
+    hideNotes?: boolean;
 }
 
 function renderGujiNodes(
@@ -860,16 +862,18 @@ function renderGujiNodes(
     renderText: (s: string) => React.ReactNode,
     depth: number,
     t: TFunction,
+    hideNotes?: boolean,
 ): React.ReactNode[] {
     return nodes.map((n, k) => {
         switch (n.type) {
             case 'text':
                 return <React.Fragment key={k}>{renderText(n.text)}</React.Fragment>;
             case 'jz':
+                if (hideNotes) return null;
                 // 注中注不再二次縮小
                 return (
                     <span key={k} className="bim-jiazhu" style={depth === 0 ? JIAZHU_STYLE : undefined}>
-                        {renderGujiNodes(n.children, renderText, depth + 1, t)}
+                        {renderGujiNodes(n.children, renderText, depth + 1, t, hideNotes)}
                     </span>
                 );
             case 'qw':
@@ -897,7 +901,7 @@ export function renderInterlinear(
     if (!text) return '';
     if (opts?.gujiMarkdown) {
         if (!mayHaveGujiInline(text)) return renderText(text);
-        return renderGujiNodes(parseGujiInline(text, { jzMaxLength: opts.jzMaxLength }), renderText, 0, opts.t ?? getT('zh-Hant'));
+        return renderGujiNodes(parseGujiInline(text, { jzMaxLength: opts.jzMaxLength }), renderText, 0, opts.t ?? getT('zh-Hant'), opts.hideNotes);
     }
     if (text.indexOf('<') < 0) return renderText(text);
     const out: React.ReactNode[] = [];
@@ -907,7 +911,7 @@ export function renderInterlinear(
         if (m.start > last) {
             out.push(<React.Fragment key={k++}>{renderText(text.slice(last, m.start))}</React.Fragment>);
         }
-        out.push(
+        if (!opts?.hideNotes) out.push(
             <span
                 key={k++}
                 className="bim-jiazhu"

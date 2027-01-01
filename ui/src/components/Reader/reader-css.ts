@@ -425,6 +425,10 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
 }
 @media (min-width: 860px) { .bim-rd-bb, .bim-rd-sheet, .bim-rd-sheet-scrim { display: none; } }
 
+/* ── 只看正文（prefs.hideNotes）：主路径在渲染时就不出夹注；这里兜底，别处漏掉的夹注小字也藏起来，整行只剩夹注的空段不占位 ── */
+.bim-rd[data-hide-notes] .bim-jiazhu { display: none; }
+.bim-rd[data-hide-notes] .bim-rd-prose p:empty { display: none; }
+
 /* ── 右侧「阅读设置」侧栏（overview#463）：≥860px 是右栏，窄屏改走底栏的底部抽屉；分组 文字／标注／版面 ── */
 .bim-rd-set {
   grid-column: 4; grid-row: 1;
@@ -450,6 +454,8 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
 .bim-rd-sp .bim-rd-t[aria-pressed="true"] { background: var(--bimrd-on-bg); color: ${bim('ink')}; border-radius: 4px; padding: 6px 8px; }
 .bim-rd-sp-fs .bim-rd-t:hover:not(:disabled) { border-color: var(--bimrd-warm); }
 .bim-rd-sp .bim-rd-t { font-size: 13px; }
+/* 「只看正文」：宽屏工具条上有，侧栏里不重复；窄屏（底栏）工具条那个被藏，靠抽屉里这个 */
+.bim-rd-set .bim-rd-sp-nt { display: none; }
 @media (max-width: 859px) {
   /* 没有底栏（bottomBar=false）时侧栏浮在右侧 */
   .bim-rd-set { position: fixed; z-index: 50; right: 0; top: 0; bottom: 0; height: auto; width: min(86vw, 300px); box-shadow: ${bim('shadow-dialog')}; }
@@ -688,6 +694,8 @@ button.bim-rd-pg:hover { border-color: ${bim('accent')}; }
   font-size: 0.8em;
   opacity: 0.9;
 }
+/* 只看正文（GujiTextViewer hideNotes）：夹注／小注的字、挂在它们上的标点、整段只有夹注的段都不显示；字仍在 DOM 里，id 与书影对位不变 */
+.guji-hide-notes .guji-text-char.is-note, .guji-hide-notes .guji-text-punct.is-note, .guji-hide-notes .guji-reflow-paragraph.is-all-note { display: none; }
 /* 原件字级旁注（guji-format spec/02 §4.3–4.4，overview#517）：缺字段时一个类都不带，渲染与旧版一致 */
 .guji-text-char.is-solo { font-size: 0.8em; opacity: 0.9; } /* 单行小注：和夹注同样缩小，但不是双行 */
 .guji-text-char.is-ring { border: 1px solid currentColor; padding: 0 0.12em; margin: 0 0.06em; } /* 圈（标注层 frame/circle）：单字成圆，多字成药丸形 */

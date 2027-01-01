@@ -1166,7 +1166,7 @@ export function JuanReading({
 
     const renderText = useCallback((seg: string) => (q ? renderHighlighted(seg, q, normalizer) : seg), [q, normalizer]);
     const bookMarking = bookMarkingOf(prefs);
-    const inline = (s: string) => renderReaderInline(s, { renderText, bookMarking, quoteStyle: prefs.quoteStyle, t });
+    const inline = (s: string) => renderReaderInline(s, { renderText, bookMarking, quoteStyle: prefs.quoteStyle, t, hideNotes: prefs.hideNotes });
 
     const catalogSections = useMemo(() => {
         if (!q) return juan.sections;
@@ -1239,7 +1239,7 @@ export function JuanReading({
             {effectiveView === 'text' && (
                 <article className="bim-rd-prose">
                     {useMd
-                        ? <ReaderMdText text={rawText!} mode={prefs.readingMode} bookMarking={bookMarking} quoteStyle={prefs.quoteStyle} renderText={renderText} dropTitle={juan.title} />
+                        ? <ReaderMdText text={rawText!} mode={prefs.readingMode} bookMarking={bookMarking} quoteStyle={prefs.quoteStyle} renderText={renderText} dropTitle={juan.title} hideNotes={prefs.hideNotes} />
                         : <CollatedEntries sections={juan.sections} onNavigate={onNavigate} inline={inline} workLinks={prefs.workLinks} />}
                 </article>
             )}

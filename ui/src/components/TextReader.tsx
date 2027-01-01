@@ -605,6 +605,16 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
     // 所以自取时章 key 等 chapterMeta 到手才给；宿主自己接管（resolveWarpData／warpDataProp）的照旧用章号
     const warpKey = resolveWarpData || warpDataProp !== undefined || chapterMeta ? effectiveChapter ?? null : null;
     const { warpData, loading: warpLoading } = useChapterWarpData(resolveWarpData ?? selfWarp, warpDataProp, warpKey, resolveCtx, id);
+    // 本章有没有夹注／小注：决定「只看正文」开关出不出。对读章看字格（sub 后缀、lane），其余看正文里有没有 `<…>`
+    const hasNotes = useMemo(() => {
+        if (warpData) {
+            const pages = ((warpData as any).pages ?? [{ columns: (warpData as any).columns ?? [] }]) as { columns: { chars?: { sub?: string | null; lane?: string }[] }[] }[];
+            return pages.some(pg => pg.columns.some(c => (c.chars ?? []).some(ch => !!ch.sub || ch.lane === 'solo' || ch.lane === 'jz_r' || ch.lane === 'jz_l')));
+        }
+        const NOTE_RE = /<(?![!/\s>])[^<>]+>/;
+        if (content?.md && NOTE_RE.test(content.md)) return true;
+        return !!content?.json && NOTE_RE.test(JSON.stringify(content.json));
+    }, [warpData, content]);
     // 阅读器自己的正文到手了：通知外层卸载服务端直出的首章文字（initialChapter）
     const bodyReady = !contentLoading && chapterKey !== null && (!!warpData || !!content?.md || !!content?.json);
     useEffect(() => { if (bodyReady) onBodyReady?.(); }, [bodyReady, onBodyReady]);
@@ -1222,6 +1232,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
             keepChapterOnVersionChange
             versionSource
             paragraphToggle={canParagraphize(md)}
+            notesToggle={hasNotes}
             allowVertical={allowVertical}
             origScriptAvailable={origAvailable}
             contentLoading={contentLoading}
@@ -1285,6 +1296,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
                         quoteStyle={prefs.quoteStyle}
                         bookTitleStyle={prefs.bookTitleStyle}
                         showWorks={prefs.showWorks}
+                        hideNotes={prefs.hideNotes}
                         gaps={gapList}
                     />
                     )}</HoverBound>
@@ -1346,6 +1358,7 @@ const TextReaderBody: React.FC<TextReaderProps & { prefsState: ReturnType<typeof
                             gujiMarkdown
                             bookMarking={bookMarkingOf(prefs)}
                             quoteStyle={prefs.quoteStyle}
+                            hideNotes={prefs.hideNotes}
                         />
                     </article>
                 </>

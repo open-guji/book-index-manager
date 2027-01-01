@@ -86,6 +86,8 @@ export interface InlineOptions {
     gujiMarkdown?: boolean;
     /** 闕文／組字提示用的字典（组件里传 useI18n().t）；不传按繁体 */
     t?: TFunction;
+    /** 只看正文：隐藏夹注 */
+    hideNotes?: boolean;
 }
 
 /** 一段行内文字：夹注 → 专名线 → 高亮，由外到内 */
@@ -98,7 +100,9 @@ export function renderReaderInline(text: string, opts: InlineOptions = {}): Reac
     }
     const marking = opts.bookMarking ?? (opts.properNames ? 'wavy' : 'bracket');
     const leaf: TextRenderer = marking === 'bracket' ? base : s => renderProperNames(s, base, marking);
-    const io: InterlinearOptions | undefined = opts.gujiMarkdown ? { gujiMarkdown: true, t: opts.t } : undefined;
+    const io: InterlinearOptions | undefined = opts.gujiMarkdown || opts.hideNotes
+        ? { gujiMarkdown: !!opts.gujiMarkdown, t: opts.t, hideNotes: opts.hideNotes }
+        : undefined;
     return renderInterlinear(text, leaf, io);
 }
 
@@ -244,7 +248,7 @@ export function useConvertedText(text: string | null | undefined): string {
  * `tables` 为真时先切出 `:::table` 块（目录声明 guji-table-v1 或 guji-markdown ≥ 0.2.0 的书），
  * 块外的文字仍按分行 / 自然段排。
  */
-export function ReaderMdText({ text, mode, tables = false, gujiMarkdown = false, properNames = false, bookMarking, quoteStyle, renderText, dropTitle }: {
+export function ReaderMdText({ text, mode, tables = false, gujiMarkdown = false, properNames = false, bookMarking, quoteStyle, renderText, dropTitle, hideNotes = false }: {
     text: string;
     mode: ReadingMode;
     tables?: boolean;
@@ -254,18 +258,20 @@ export function ReaderMdText({ text, mode, tables = false, gujiMarkdown = false,
     quoteStyle?: QuoteStyle;
     renderText?: TextRenderer;
     dropTitle?: string;
+    /** 只看正文：隐藏夹注 */
+    hideNotes?: boolean;
 }) {
     const converted = useConvertedText(text);
     const { t, convert } = useI18n();
     // F6 步 6：给叶子带 mdStart。游标按文档顺序对齐，ReaderMdBlocks 每次渲染开头归零；不可靠的章整章不给
     let cursor: MdCursor | null = null;
-    const anchorsOk = !!renderText && !mdCursorBlocker(text, converted, !quoteStyle || quoteStyle === 'original');
+    const anchorsOk = !!renderText && !hideNotes && !mdCursorBlocker(text, converted, !quoteStyle || quoteStyle === 'original');
     const rt: TextRenderer | undefined = renderText && anchorsOk
         ? (s) => renderText(s, { mdStart: cursor?.align(s) })
         : renderText;
     const startCursor = anchorsOk ? () => { cursor = createMdCursor(text); } : undefined;
-    const inline = (s: string) => renderReaderInline(s, { renderText: rt, properNames, bookMarking, quoteStyle, gujiMarkdown, t });
-    const io: InterlinearOptions | undefined = gujiMarkdown ? { gujiMarkdown: true, t } : undefined;
+    const inline = (s: string) => renderReaderInline(s, { renderText: rt, properNames, bookMarking, quoteStyle, gujiMarkdown, t, hideNotes });
+    const io: InterlinearOptions | undefined = gujiMarkdown || hideNotes ? { gujiMarkdown, t, hideNotes } : undefined;
     const title = dropTitle ? convert(dropTitle) : undefined;
 
     if (!tables || converted.indexOf(':::') < 0) {
