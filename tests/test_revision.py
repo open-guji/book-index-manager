@@ -176,7 +176,7 @@ def test_promote_initializes_collated_edition_revision(manager, tmp_path):
     with open(prod_index, encoding='utf-8') as f:
         data = _json.load(f)
     assert data['revision'] == '1.0.0'
-    assert data['revised_at'].startswith('2026-')
+    assert data['revised_at'].startswith(str(date.today().year) + '-')
     # 原有字段保留
     assert data['text_quality']['grade'] == 'rough'
 
@@ -202,7 +202,7 @@ def test_promote_initializes_revision_with_new_index_name(manager):
     with open(prod_index, encoding='utf-8') as f:
         data = _json.load(f)
     assert data['revision'] == '1.0.0'
-    assert data['revised_at'].startswith('2026-')
+    assert data['revised_at'].startswith(str(date.today().year) + '-')
 
 
 def test_promote_skips_revision_init_when_no_collated_edition(manager):
