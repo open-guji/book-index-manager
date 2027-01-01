@@ -21,7 +21,7 @@ ENUMS = {
     'edition_type': ('刻本', '抄本', '稿本', '活字本', '石印本', '油印本', '曬印本', '鉛印本', '影印本', '套印本', '拓本',
                      '印刷本', '其他'),
     'loss_status': ('lost', 'partially_extant', 'extant', 'undetermined'),
-    'work_subtype': ('book', 'article', 'poem', 'ci', 'qu', 'fu', 'chapter', 'inscription', 'document'),
+    'work_subtype': ('book', 'article', 'poem', 'ci', 'qu', 'fu', 'chapter', 'inscription', 'document', 'modern_study'),
     'book_carrier': ('原石', '原器', '甲骨', '簡牘', '帛書', '墨跡', '磚瓦陶', '其他'),
     'coll_subtype': ('work_collection', 'book_collection'),
     'entity_subtype': ('people', 'collective', 'dynasty', 'reign', 'office', 'place', 'seal', 'publisher'),
